@@ -7,6 +7,7 @@ class PjPrueba:
         self.name = name
         self.color = 8
         self.selected = False
+        self.movement_range = 4
     
     def interact(self) -> None:
         # si lo seleccionas cambia el color
@@ -23,4 +24,6 @@ class PjPrueba:
 
         if self.selected:
             pyxel.circb(draw_x, draw_y, radius + 2, 7)
-
+    def can_move_to(self, target_x, target_y):
+        distance = abs(self.x - target_x) + abs(self.y - target_y)
+        return 0 < distance <= self.movement_range

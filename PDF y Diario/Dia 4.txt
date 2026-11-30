@@ -1,0 +1,35 @@
+DIA 4: Hemos añadido el atributo de rango de movimiento (`move_range`) a nuestra entidad (`src/entities/pj_prueba.py`) y hemos restringido el desplazamiento en el tablero (`BattleState`) mediante cálculo de distancia Manhattan y feedback visual de casillas alcanzables.
+
+======================================================================
+1. CÁLCULO DE ALCANCE EN LA ENTIDAD (src/entities/pj_prueba.py)
+======================================================================
+- Qué hemos hecho:
+  * Añadimos el atributo `self.move_range = 3` en el constructor `__init__` de la clase `PjPrueba`.
+  * Implementamos el método `can_move_to(self, target_x: int, target_y: int) -> bool`, que calcula la distancia Manhattan (`abs(self.x - target_x) + abs(self.y - target_y)`) y devuelve `True` únicamente si el destino está dentro del rango permitido (`0 < distance <= self.move_range`).
+
+- Por qué se hace así:
+  * Delegar la comprobación de alcance a la propia entidad mantiene el principio de responsabilidad única: cada unidad conoce su capacidad de movimiento (permitiendo en el futuro tener unidades rápidas o pesadas con distintos rangos) sin que `BattleState` tenga que conocer sus estadísticas internas.
+  * La distancia Manhattan reproduce el movimiento ortogonal (en cruz, sin diagonales) característico de los juegos de rol táctico clásicos.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Encapsulé la lógica de cálculo de alcance mediante distancia Manhattan dentro de la clase `PjPrueba` (`can_move_to`), desacoplando las estadísticas de movimiento de cada unidad respecto al controlador de batalla."
+
+======================================================================
+2. RESTRICCIÓN DE MOVIMIENTO Y RESALTADO VISUAL (src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Implementamos el método `_draw_move_range()` para recorrer la cuadrícula cuando la unidad está seleccionada y dibujar un recuadro azul claro (`pyxel.rectb` con color `12`) en todas las casillas válidas dentro de su rango.
+  * Actualizamos la lógica de confirmación en `update()` para que el personaje solo se desplace si `self.character.can_move_to(self.cursor_x, self.cursor_y)` es verdadero.
+  * Añadimos un temporizador visual (`out_of_range_timer`) que muestra un aviso en pantalla ("Fuera de rango") si el jugador intenta confirmar una casilla no válida, además de permitir cancelar la selección en cualquier momento con `Q` o `ESC`.
+
+- Por qué se hace así:
+  * El resaltado de casillas alcanzables elimina la incertidumbre del jugador y ofrece retroalimentación visual inmediata antes de confirmar una acción.
+  * Respetar el orden de renderizado (fondo -> rango de movimiento -> entidad -> cursor) garantiza que las guías visuales no tapen ni al personaje ni al selector.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Implementé un sistema de validación de movimiento táctico en `BattleState` que renderiza dinámicamente las celdas alcanzables antes de confirmar el desplazamiento, evitando movimientos ilegales y mejorando la claridad de la interfaz."
+
+======================================================================
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+======================================================================
+- Hacer `git add .`, `git commit -m "feat: add movement range and tile restriction in BattleState"` y `git push` para guardar los avances del Día 4 en GitHub.
