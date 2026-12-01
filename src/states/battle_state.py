@@ -1,3 +1,4 @@
+from collections import deque
 import pyxel
 from states.base_state import BaseState
 from entities.pj_prueba import PjPrueba
@@ -14,6 +15,39 @@ class BattleState(BaseState):
         self.cursor_y = 0
         self.character = PjPrueba(x=3, y=3, name="Soldado 1")
         self.out_of_range_timer = 0  # Para mostrar aviso temporal si pulsa fuera de rango
+        self.obstacles = {
+            (5, 0), (5, 1),
+            (8, 2), (9, 2), (8, 3),
+            (2, 4), (3, 4), (2, 5),
+            (6, 7), (6, 8),
+        }
+        self.reachable_tiles = set()
+
+    def is_tile_free(self, col: int, row: int) -> bool:
+        return (
+            0 <= col < self.GRID_COLS
+            and 0 <= row < self.GRID_ROWS
+            and (col, row) not in self.obstacles
+        )
+
+    def _get_reachable_tiles(self) -> set:
+        start = (self.character.x, self.character.y)
+        visited = {start: 0}
+        queue = deque([start])
+
+        while queue:
+            cx, cy = queue.popleft()
+            steps = visited[(cx, cy)]
+
+            if steps < self.character.movement_range:
+                for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                    nx, ny = cx + dx, cy + dy
+                    if self.is_tile_free(nx, ny) and (nx, ny) not in visited:
+                        visited[(nx, ny)] = steps + 1
+                        queue.append((nx, ny))
+
+        del visited[start]  # Quitamos la casilla actual del personaje
+        return set(visited.keys())
 
     def update(self) -> None:
         if self.out_of_range_timer > 0:
@@ -35,6 +69,7 @@ class BattleState(BaseState):
         ):
             self.character.selected = False
             self.character.color = 8
+            self.reachable_tiles.clear()
             self.out_of_range_timer = 0
 
         # 2. Lógica de selección y colocación con [E] o ESPACIO
@@ -47,13 +82,15 @@ class BattleState(BaseState):
                 ):
                     self.character.selected = True
                     self.character.color = 11  # Cambia a color claro al seleccionarlo
+                    self.reachable_tiles = self._get_reachable_tiles()
             else:
-                # Solo movemos si la casilla destino está dentro del rango permitido
-                if self.character.can_move_to(self.cursor_x, self.cursor_y):
+                # Solo movemos si la casilla destino está en las alcanzables dando rodeo
+                if (self.cursor_x, self.cursor_y) in self.reachable_tiles:
                     self.character.x = self.cursor_x
                     self.character.y = self.cursor_y
                     self.character.selected = False
                     self.character.color = 8  # Vuelve a su color normal
+                    self.reachable_tiles.clear()
                     self.out_of_range_timer = 0
                 else:
                     self.out_of_range_timer = 45  # Muestra aviso ~1.5s (a 30 FPS)
@@ -64,14 +101,18 @@ class BattleState(BaseState):
 
             self.app.set_state(BriefingState(self.app))
 
+    def _draw_obstacles(self) -> None:
+        for col, row in self.obstacles:
+            px = col * self.TILE_SIZE
+            py = row * self.TILE_SIZE
+            pyxel.rect(px + 1, py + 1, self.TILE_SIZE - 2, self.TILE_SIZE - 2, 5)
+
     def _draw_move_range(self) -> None:
-        for row in range(self.GRID_ROWS):
-            for col in range(self.GRID_COLS):
-                if self.character.can_move_to(col, row):
-                    px = col * self.TILE_SIZE
-                    py = row * self.TILE_SIZE
-                    # Recuadro azul claro (12) indicando casilla alcanzable
-                    pyxel.rectb(px + 1, py + 1, self.TILE_SIZE - 2, self.TILE_SIZE - 2, 12)
+        for col, row in self.reachable_tiles:
+            px = col * self.TILE_SIZE
+            py = row * self.TILE_SIZE
+            # Recuadro azul claro (12) indicando casilla alcanzable
+            pyxel.rectb(px + 1, py + 1, self.TILE_SIZE - 2, self.TILE_SIZE - 2, 12)
 
     def _draw_cursor(self) -> None:
         x = self.cursor_x * self.TILE_SIZE
@@ -91,7 +132,10 @@ class BattleState(BaseState):
     def draw(self) -> None:
         pyxel.cls(3)
 
-        # Dibujamos primero el rango de movimiento para que quede debajo del personaje y cursor
+        # Dibujamos los obstáculos del mapa
+        self._draw_obstacles()
+
+        # Dibujamos el rango de movimiento para que quede debajo del personaje y cursor
         if self.character.selected:
             self._draw_move_range()
 
@@ -100,7 +144,7 @@ class BattleState(BaseState):
 
         # Texto de ayuda dinámico según estado
         if self.out_of_range_timer > 0:
-            msg = "Fuera de rango | [Q] Cancelar"
+            msg = "Fuera de rango o bloqueada | [Q]"
         elif self.character.selected:
             msg = "WASD: Cursor | [E] Mover | [Q] Cancelar"
         else:

@@ -1,0 +1,35 @@
+DIA 5: Hemos implementado obstáculos en el mapa de batalla (`BattleState`), bloqueando tanto la finalización del turno como el paso a través de ellos mediante un algoritmo de búsqueda en anchura (BFS) que obliga a rodearlos.
+
+======================================================================
+1. DEFINICIÓN DE OBSTÁCULOS Y COLISIONES (src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Definimos la estructura `self.obstacles` como un conjunto (`set`) de coordenadas `(col, row)` dentro de `BattleState.__init__` para representar las casillas bloqueadas del escenario.
+  * Creamos el método auxiliar `is_tile_free(self, col: int, row: int) -> bool` que valida simultáneamente que la casilla esté dentro de los límites del tablero y que no pertenezca a `self.obstacles`.
+  * Añadimos `_draw_obstacles()` al ciclo de renderizado (`draw`) para dibujar cada muro en el tablero antes del rango de movimiento y las entidades.
+
+- Por qué se hace así:
+  * Utilizar un `set` de coordenadas en lugar de una matriz densa de ceros y unos evita ruido visual en el código, ocupa menos memoria y garantiza búsquedas de colisión en tiempo constante $O(1)$.
+  * Centralizar la comprobación en `is_tile_free()` facilita escalar el sistema en el futuro (por ejemplo, para comprobar también si una casilla está ocupada por otra unidad aliada o enemiga).
+
+- Cómo explicarlo al tutor / tribunal:
+  "Modelé las colisiones del escenario mediante un conjunto disperso (`set`) de coordenadas en `BattleState`, logrando consultas de transitabilidad en tiempo constante $O(1)$ y manteniendo una arquitectura limpia y extensible."
+
+======================================================================
+2. CÁLCULO DE ALCANCE CON RODEOS MEDIANTE BFS (src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Implementamos el método `_get_reachable_tiles()` utilizando una cola (`collections.deque`) para ejecutar una búsqueda en anchura (BFS) limitada por el atributo `movement_range` de la entidad.
+  * Al seleccionar al personaje, calculamos y almacenamos en `self.reachable_tiles` únicamente las casillas alcanzables rodeando los obstáculos, reutilizando ese conjunto tanto en `_draw_move_range()` como al confirmar el movimiento en `update()`.
+
+- Por qué se hace así:
+  * La distancia Manhattan pura ignora los muros y permitiría "saltar" por encima de ellos; el algoritmo BFS expande el movimiento paso a paso solo por casillas libres, reproduciendo el comportamiento táctico real de rodear obstáculos.
+  * Precalcular `self.reachable_tiles` al seleccionar la unidad evita recalcular todo el tablero en cada fotograma, optimizando el rendimiento del bucle de dibujado.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Sustituí la comprobación puramente geométrica por un algoritmo de búsqueda en anchura (BFS) acotado por el rango de movimiento (`movement_range`), permitiendo que las unidades calculen rutas reales alrededor de los obstáculos del mapa."
+
+======================================================================
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+======================================================================
+- Hacer `git add .`, `git commit -m "feat: add map obstacles and BFS pathfinding range in BattleState"` y `git push` para guardar los avances del Día 5 en GitHub.
