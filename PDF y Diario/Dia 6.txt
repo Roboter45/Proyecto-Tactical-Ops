@@ -1,0 +1,39 @@
+DIA 6: Hemos desacoplado la interfaz de usuario creando una ventana contextual de estado de casilla (`src/ui/tile_menu.py`) y hemos implementado un sistema de gestión de escuadrón y avance automático de turnos (`BattleState` y `PjPrueba`).
+
+======================================================================
+1. VENTANA CONTEXTUAL DE ESTADO Y TURNOS (src/ui/tile_menu.py)
+======================================================================
+- Qué hemos hecho:
+  * Creamos el módulo independiente `TileMenu` dentro de la carpeta `src/ui/` para gestionar la ventana de información que se despliega al pulsar `E` o `ESPACIO` sobre cualquier casilla sin unidades.
+  * Implementamos el posicionamiento dinámico horizontal (`box_x`), desplazando el panel automáticamente al lado contrario del cursor para no tapar la casilla inspeccionada.
+  * Añadimos información contextual del terreno (`Suelo (Transitable)` o `Muro (Bloqueado)`), coordenadas de celda, contador de turno y un menú interactivo navegable con `W`/`S` (`Pasar turno`, `Briefing`, `Cerrar`).
+
+- Por qué se hace así:
+  * Extraer el renderizado y la navegación de menús fuera de `BattleState` mantiene el principio de separación de responsabilidades, evitando que la lógica de batalla se mezcle con coordenadas de interfaz.
+  * Bloquear el movimiento del cursor del tablero con un retorno temprano (`return`) en `BattleState.update()` mientras `tile_menu.is_open` es verdadero evita conflictos de entrada entre el mapa y los menús modales.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Desacoplé los elementos de interfaz creando el componente `TileMenu` en un paquete `ui` dedicado; `BattleState` delega el control y renderizado modal cuando el menú está activo, manteniendo el código modular y fácil de mantener."
+
+======================================================================
+2. ESCUADRÓN, ESTADO DE UNIDAD Y CAMBIO AUTOMÁTICO DE TURNO (src/states/battle_state.py, src/entities/pj_prueba.py)
+======================================================================
+- Qué hemos hecho:
+  * Añadimos los atributos `default_color` y `has_moved` a `PjPrueba` para distinguir visualmente entre unidades disponibles, seleccionadas y agotadas (`color = 13`).
+  * Evolucionamos `BattleState` de una única entidad a una lista `self.units`, actualizando `is_tile_free()` para evitar que las unidades ocupen la misma casilla entre sí.
+  * Implementamos `_check_auto_end_turn()` usando la función `all()`, que detecta automáticamente tras cada desplazamiento si todas las unidades han gastado su movimiento (`has_moved == True`), incrementando `turn_count` y reactivando el escuadrón para el siguiente turno.
+
+- Por qué se hace así:
+  * Trabajar sobre una colección `self.units` y centralizar el reinicio en `_start_new_turn()` permite escalar de uno a múltiples personajes o facciones sin reescribir la lógica de control ni el algoritmo BFS.
+  * Automatizar el salto de turno cuando no quedan acciones disponibles agiliza el ritmo de juego sin impedir que el jugador pueda forzar el cambio manualmente desde `TileMenu`.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Implementé una máquina de estados de turno basada en la bandera `has_moved` por entidad y una lista de unidades `self.units`, verificando tras cada acción mediante `all()` si el turno debe avanzar automáticamente."
+
+======================================================================
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+======================================================================
+- Guardar los cambios del Día 6 en el repositorio remoto ejecutando:
+  git add .
+  git commit -m "feat: add modular TileMenu UI and automatic turn management"
+  git push

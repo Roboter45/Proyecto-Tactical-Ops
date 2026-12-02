@@ -2,6 +2,7 @@ from collections import deque
 import pyxel
 from states.base_state import BaseState
 from entities.pj_prueba import PjPrueba
+from ui.tile_menu import TileMenu
 
 
 class BattleState(BaseState):
@@ -13,7 +14,15 @@ class BattleState(BaseState):
         super().__init__(app)
         self.cursor_x = 0
         self.cursor_y = 0
-        self.character = PjPrueba(x=3, y=3, name="Soldado 1")
+
+        # Lista de unidades en el tablero (preparada para 1 o varios personajes)
+        self.units = [
+            PjPrueba(x=3, y=3, name="Soldado 1", color=8),
+            # Puedes añadir más unidades aquí cuando quieras, ej:
+            # PjPrueba(x=4, y=6, name="Soldado 2", color=10),
+        ]
+        self.selected_unit = None  # Apunta al personaje seleccionado en este momento
+
         self.out_of_range_timer = 0  # Para mostrar aviso temporal si pulsa fuera de rango
         self.obstacles = {
             (5, 0), (5, 1),
@@ -23,15 +32,44 @@ class BattleState(BaseState):
         }
         self.reachable_tiles = set()
 
-    def is_tile_free(self, col: int, row: int) -> bool:
-        return (
-            0 <= col < self.GRID_COLS
-            and 0 <= row < self.GRID_ROWS
-            and (col, row) not in self.obstacles
-        )
+        # Componente UI desacoplado para la ventana de estado de casilla y contador de turnos
+        self.tile_menu = TileMenu()
+        self.turn_count = 1
 
-    def _get_reachable_tiles(self) -> set:
-        start = (self.character.x, self.character.y)
+    def is_tile_free(self, col: int, row: int) -> bool:
+        # Comprueba límites del tablero, obstáculos fijos y que no haya otra unidad encima
+        if not (0 <= col < self.GRID_COLS and 0 <= row < self.GRID_ROWS):
+            return False
+        if (col, row) in self.obstacles:
+            return False
+        if self._get_unit_at(col, row) is not None:
+            return False
+        return True
+
+    def _get_unit_at(self, col: int, row: int):
+        # Devuelve la unidad situada en (col, row), o None si la casilla está vacía
+        for unit in self.units:
+            if unit.x == col and unit.y == row:
+                return unit
+        return None
+
+    def _start_new_turn(self) -> None:
+        # Incrementa el contador de turno y reactiva el movimiento de todas las unidades
+        self.turn_count += 1
+        for unit in self.units:
+            unit.has_moved = False
+            unit.selected = False
+            unit.color = unit.default_color
+        self.selected_unit = None
+        self.reachable_tiles.clear()
+
+    def _check_auto_end_turn(self) -> None:
+        # Si todas las unidades ya han movido (no queda ninguna con has_moved == False), pasa de turno
+        if all(unit.has_moved for unit in self.units):
+            self._start_new_turn()
+
+    def _get_reachable_tiles(self, unit: PjPrueba) -> set:
+        start = (unit.x, unit.y)
         visited = {start: 0}
         queue = deque([start])
 
@@ -39,7 +77,7 @@ class BattleState(BaseState):
             cx, cy = queue.popleft()
             steps = visited[(cx, cy)]
 
-            if steps < self.character.movement_range:
+            if steps < unit.movement_range:
                 for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
                     nx, ny = cx + dx, cy + dy
                     if self.is_tile_free(nx, ny) and (nx, ny) not in visited:
@@ -53,6 +91,17 @@ class BattleState(BaseState):
         if self.out_of_range_timer > 0:
             self.out_of_range_timer -= 1
 
+        # 0. Si la ventana de estado está abierta, bloqueamos el mapa y delegamos el input a la UI
+        if self.tile_menu.is_open:
+            action = self.tile_menu.update()
+            if action == "Pasar turno":
+                self._start_new_turn()  # Paso de turno manual desde el menú
+            elif action == "Briefing":
+                from states.briefing_state import BriefingState
+
+                self.app.set_state(BriefingState(self.app))
+            return  # Evita que el cursor del tablero se mueva mientras navegamos el menú
+
         # 1. Movimiento libre del cursor con WASD o flechas
         if pyxel.btnp(pyxel.KEY_LEFT) or pyxel.btnp(pyxel.KEY_A):
             self.cursor_x = max(0, self.cursor_x - 1)
@@ -64,38 +113,49 @@ class BattleState(BaseState):
             self.cursor_y = min(self.GRID_ROWS - 1, self.cursor_y + 1)
 
         # Cancelar selección con [Q] o ESC
-        if self.character.selected and (
+        if self.selected_unit is not None and (
             pyxel.btnp(pyxel.KEY_Q) or pyxel.btnp(pyxel.KEY_ESCAPE)
         ):
-            self.character.selected = False
-            self.character.color = 8
+            self.selected_unit.selected = False
+            self.selected_unit.color = self.selected_unit.default_color
+            self.selected_unit = None
             self.reachable_tiles.clear()
             self.out_of_range_timer = 0
 
-        # 2. Lógica de selección y colocación con [E] o ESPACIO
+        # 2. Lógica de selección, colocación o apertura de ventana de estado con [E] o ESPACIO
         if pyxel.btnp(pyxel.KEY_E) or pyxel.btnp(pyxel.KEY_SPACE):
-            if not self.character.selected:
-                # Si el personaje no está seleccionado, comprobamos si el cursor está sobre él
-                if (
-                    self.cursor_x == self.character.x
-                    and self.cursor_y == self.character.y
-                ):
-                    self.character.selected = True
-                    self.character.color = 11  # Cambia a color claro al seleccionarlo
-                    self.reachable_tiles = self._get_reachable_tiles()
+            if self.selected_unit is None:
+                unit_under_cursor = self._get_unit_at(self.cursor_x, self.cursor_y)
+
+                if unit_under_cursor is not None:
+                    # Solo permitimos seleccionarlo si aún no ha gastado su movimiento este turno
+                    if not unit_under_cursor.has_moved:
+                        self.selected_unit = unit_under_cursor
+                        self.selected_unit.selected = True
+                        self.selected_unit.color = 11  # Color claro al seleccionarlo
+                        self.reachable_tiles = self._get_reachable_tiles(self.selected_unit)
+                else:
+                    # Si pulsamos en cualquier casilla sin personaje, abrimos el menú de estado
+                    is_wall = (self.cursor_x, self.cursor_y) in self.obstacles
+                    self.tile_menu.open(self.cursor_x, self.cursor_y, is_wall)
             else:
                 # Solo movemos si la casilla destino está en las alcanzables dando rodeo
                 if (self.cursor_x, self.cursor_y) in self.reachable_tiles:
-                    self.character.x = self.cursor_x
-                    self.character.y = self.cursor_y
-                    self.character.selected = False
-                    self.character.color = 8  # Vuelve a su color normal
+                    self.selected_unit.x = self.cursor_x
+                    self.selected_unit.y = self.cursor_y
+                    self.selected_unit.selected = False
+                    self.selected_unit.has_moved = True
+                    self.selected_unit.color = 13  # Color gris/apagado indicando que ya movió
+                    self.selected_unit = None
                     self.reachable_tiles.clear()
                     self.out_of_range_timer = 0
+
+                    # Comprobamos si ya no quedan personajes por mover para iniciar nuevo turno
+                    self._check_auto_end_turn()
                 else:
                     self.out_of_range_timer = 45  # Muestra aviso ~1.5s (a 30 FPS)
 
-        # Volver al briefing
+        # Volver al briefing directamente con [B]
         if pyxel.btnp(pyxel.KEY_B):
             from states.briefing_state import BriefingState
 
@@ -132,21 +192,28 @@ class BattleState(BaseState):
     def draw(self) -> None:
         pyxel.cls(3)
 
-        # Dibujamos los obstáculos del mapa
+        # 1. Dibujamos los obstáculos del mapa
         self._draw_obstacles()
 
-        # Dibujamos el rango de movimiento para que quede debajo del personaje y cursor
-        if self.character.selected:
+        # 2. Dibujamos el rango de movimiento para que quede debajo de los personajes y cursor
+        if self.selected_unit is not None:
             self._draw_move_range()
 
-        self.character.draw(self.TILE_SIZE)
+        # 3. Dibujamos todas las unidades del escuadrón y el cursor
+        for unit in self.units:
+            unit.draw(self.TILE_SIZE)
         self._draw_cursor()
 
-        # Texto de ayuda dinámico según estado
-        if self.out_of_range_timer > 0:
+        # 4. Dibujamos la ventana modal de estado por encima de todo el tablero si está activa
+        self.tile_menu.draw(self.turn_count, self.GRID_COLS * self.TILE_SIZE)
+
+        # 5. Barra inferior de ayuda dinámica según el contexto activo
+        if self.tile_menu.is_open:
+            msg = "W/S: Elegir | [E] Aceptar | [Q] Cerrar"
+        elif self.out_of_range_timer > 0:
             msg = "Fuera de rango o bloqueada | [Q]"
-        elif self.character.selected:
-            msg = "WASD: Cursor | [E] Mover | [Q] Cancelar"
+        elif self.selected_unit is not None:
+            msg = f"{self.selected_unit.name}: [E] Mover | [Q] Cancelar"
         else:
-            msg = "WASD: Mover cursor | [E] Seleccionar | [B] Briefing"
+            msg = f"Turno {self.turn_count} | [E] Accion / Estado | [B] Briefing"
         pyxel.text(4, 150, msg, 7)
