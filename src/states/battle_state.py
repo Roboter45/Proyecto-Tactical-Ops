@@ -22,6 +22,7 @@ class BattleState(BaseState):
             # PjPrueba(x=4, y=6, name="Soldado 2", color=10),
         ]
         self.selected_unit = None  # Apunta al personaje seleccionado en este momento
+        self.moving_unit = None    # Apunta al personaje que está ejecutando su animación de movimiento
 
         self.out_of_range_timer = 0  # Para mostrar aviso temporal si pulsa fuera de rango
         self.obstacles = {
@@ -30,7 +31,8 @@ class BattleState(BaseState):
             (2, 4), (3, 4), (2, 5),
             (6, 7), (6, 8),
         }
-        self.reachable_tiles = set()
+        # Diccionario: {(col, row): [(paso1_x, paso1_y), ..., (col, row)]}
+        self.reachable_tiles: dict[tuple[int, int], list[tuple[int, int]]] = {}
 
         # Componente UI desacoplado para la ventana de estado de casilla y contador de turnos
         self.tile_menu = TileMenu()
@@ -68,28 +70,38 @@ class BattleState(BaseState):
         if all(unit.has_moved for unit in self.units):
             self._start_new_turn()
 
-    def _get_reachable_tiles(self, unit: PjPrueba) -> set:
+    def _get_reachable_tiles(self, unit: PjPrueba) -> dict[tuple[int, int], list[tuple[int, int]]]:
         start = (unit.x, unit.y)
-        visited = {start: 0}
+        paths: dict[tuple[int, int], list[tuple[int, int]]] = {start: []}
         queue = deque([start])
 
         while queue:
             cx, cy = queue.popleft()
-            steps = visited[(cx, cy)]
+            current_path = paths[(cx, cy)]
 
-            if steps < unit.movement_range:
+            if len(current_path) < unit.movement_range:
                 for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
                     nx, ny = cx + dx, cy + dy
-                    if self.is_tile_free(nx, ny) and (nx, ny) not in visited:
-                        visited[(nx, ny)] = steps + 1
+                    if self.is_tile_free(nx, ny) and (nx, ny) not in paths:
+                        paths[(nx, ny)] = current_path + [(nx, ny)]
                         queue.append((nx, ny))
 
-        del visited[start]  # Quitamos la casilla actual del personaje
-        return set(visited.keys())
+        del paths[start]  # Quitamos la casilla actual del personaje
+        return paths
 
     def update(self) -> None:
         if self.out_of_range_timer > 0:
             self.out_of_range_timer -= 1
+
+        # Si hay una unidad moviéndose, actualizamos su animación y bloqueamos controles hasta que llegue
+        if self.moving_unit is not None:
+            finished = self.moving_unit.update_movement()
+            if finished:
+                self.moving_unit.has_moved = True
+                self.moving_unit.color = 13  # Color gris/apagado indicando que ya movió
+                self.moving_unit = None
+                self._check_auto_end_turn()
+            return
 
         # 0. Si la ventana de estado está abierta, bloqueamos el mapa y delegamos el input a la UI
         if self.tile_menu.is_open:
@@ -139,19 +151,17 @@ class BattleState(BaseState):
                     is_wall = (self.cursor_x, self.cursor_y) in self.obstacles
                     self.tile_menu.open(self.cursor_x, self.cursor_y, is_wall)
             else:
-                # Solo movemos si la casilla destino está en las alcanzables dando rodeo
-                if (self.cursor_x, self.cursor_y) in self.reachable_tiles:
-                    self.selected_unit.x = self.cursor_x
-                    self.selected_unit.y = self.cursor_y
+                # Iniciamos la animación si la casilla destino está en las alcanzables
+                target = (self.cursor_x, self.cursor_y)
+                if target in self.reachable_tiles:
+                    path = self.reachable_tiles[target]
                     self.selected_unit.selected = False
-                    self.selected_unit.has_moved = True
-                    self.selected_unit.color = 13  # Color gris/apagado indicando que ya movió
+                    self.selected_unit.start_move(path)
+                    self.moving_unit = self.selected_unit
+
                     self.selected_unit = None
                     self.reachable_tiles.clear()
                     self.out_of_range_timer = 0
-
-                    # Comprobamos si ya no quedan personajes por mover para iniciar nuevo turno
-                    self._check_auto_end_turn()
                 else:
                     self.out_of_range_timer = 45  # Muestra aviso ~1.5s (a 30 FPS)
 
@@ -199,16 +209,19 @@ class BattleState(BaseState):
         if self.selected_unit is not None:
             self._draw_move_range()
 
-        # 3. Dibujamos todas las unidades del escuadrón y el cursor
+        # 3. Dibujamos todas las unidades del escuadrón y el cursor (oculto durante animación)
         for unit in self.units:
             unit.draw(self.TILE_SIZE)
-        self._draw_cursor()
+        if self.moving_unit is None:
+            self._draw_cursor()
 
         # 4. Dibujamos la ventana modal de estado por encima de todo el tablero si está activa
         self.tile_menu.draw(self.turn_count, self.GRID_COLS * self.TILE_SIZE)
 
         # 5. Barra inferior de ayuda dinámica según el contexto activo
-        if self.tile_menu.is_open:
+        if self.moving_unit is not None:
+            msg = f"Moviendo a {self.moving_unit.name}..."
+        elif self.tile_menu.is_open:
             msg = "W/S: Elegir | [E] Aceptar | [Q] Cerrar"
         elif self.out_of_range_timer > 0:
             msg = "Fuera de rango o bloqueada | [Q]"

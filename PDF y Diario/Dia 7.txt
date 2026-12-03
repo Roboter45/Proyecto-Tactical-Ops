@@ -1,0 +1,79 @@
+DIA 7: Hemos sustituido el desplazamiento instantáneo por una animación fluida casilla a casilla (`PjPrueba` y `BattleState`), haciendo que el personaje recorra la ruta calculada rodeando obstáculos con una duración proporcional a la distancia.
+
+
+
+======================================================================
+
+1. INTERPOLACIÓN VISUAL Y MOVIMIENTO POR RUTA (src/entities/pj_prueba.py)
+
+======================================================================
+
+- Qué hemos hecho:
+
+  * Separamos la posición lógica en la cuadrícula (`x`, `y`) de la posición visual en pantalla mediante dos nuevos atributos decimales: `visual_x` y `visual_y`.
+
+  * Añadimos los atributos de trayectoria `path` (cola de pasos pendientes), `is_moving` (estado activo de animación) y `move_speed = 0.08` (fracción de casilla recorrida por fotograma).
+
+  * Implementamos el método `start_move(path)` para inicializar la ruta y `update_movement()` para desplazar gradualmente al personaje hacia cada casilla intermedia hasta completar el trayecto.
+
+  * Actualizamos `draw(tile_size)` para renderizar el círculo en función de `visual_x` y `visual_y` en lugar de las coordenadas enteras.
+
+
+
+- Por qué se hace así:
+
+  * Desacoplar las coordenadas visuales de las lógicas permite animar transiciones suaves a nivel de píxel sin comprometer la integridad de la matriz de colisiones del tablero.
+
+  * Al avanzar a velocidad constante por casilla (`move_speed`), el tiempo total de animación escala de forma natural según la longitud de la ruta (desde ~0.4s en trayectos cortos hasta ~1.7s en recorridos largos a 30 FPS).
+
+
+
+- Cómo explicarlo al tutor / tribunal:
+
+  "Separé las coordenadas lógicas de la cuadrícula de las coordenadas visuales en punto flotante dentro de `PjPrueba`, interpolando el desplazamiento fotograma a fotograma a lo largo de una cola de pasos (`path`) para lograr una transición suave y proporcional a la distancia."
+
+
+
+======================================================================
+
+2. RECONSTRUCCIÓN DE RUTAS BFS Y BLOQUEO DE CONTROLES (src/states/battle_state.py)
+
+======================================================================
+
+- Qué hemos hecho:
+
+  * Evolucionamos `_get_reachable_tiles()` para que, en lugar de devolver únicamente un conjunto (`set`) de coordenadas alcanzables, devuelva un diccionario `{destino: [(paso1_x, paso1_y), ...]}` con la secuencia exacta de casillas rodeando los muros.
+
+  * Añadimos el estado `self.moving_unit` en `BattleState` para rastrear la unidad que se está desplazando.
+
+  * Bloqueamos la entrada del jugador y ocultamos el cursor en `update()` y `draw()` mientras `moving_unit` ejecuta su recorrido, marcando `has_moved = True` y comprobando el fin de turno automático únicamente al llegar al destino final.
+
+
+
+- Por qué se hace así:
+
+  * Reutilizar el algoritmo BFS para almacenar la lista de pasos evita que el personaje atraviese muros en línea recta durante la animación, respetando exactamente la geometría del mapa.
+
+  * Pausar el input del usuario mientras dura el desplazamiento evita estados inconsistentes (como seleccionar otra unidad o abrir menús en mitad de una animación).
+
+
+
+- Cómo explicarlo al tutor / tribunal:
+
+  "Amplié el algoritmo BFS de `BattleState` para reconstruir y almacenar la ruta completa hasta cada casilla válida, y gestioné un estado de bloqueo de controles (`moving_unit`) que sincroniza la animación visual con el avance lógico del turno."
+
+
+
+======================================================================
+
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+
+======================================================================
+
+- Guardar los cambios del Día 7 en el repositorio remoto ejecutando:
+
+  git add .
+
+  git commit -m "feat: add smooth step-by-step movement animation along BFS path"
+
+  git push
