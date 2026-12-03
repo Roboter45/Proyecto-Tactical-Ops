@@ -12,7 +12,7 @@ DIA 7: Hemos sustituido el desplazamiento instantáneo por una animación fluida
 
   * Separamos la posición lógica en la cuadrícula (`x`, `y`) de la posición visual en pantalla mediante dos nuevos atributos decimales: `visual_x` y `visual_y`.
 
-  * Añadimos los atributos de trayectoria `path` (cola de pasos pendientes), `is_moving` (estado activo de animación) y `move_speed = 0.08` (fracción de casilla recorrida por fotograma).
+  * Añadimos los atributos de trayectoria `path` (cola de pasos pendientes), `is_moving` (estado activo de animación) y `move_speed = 0.17` (fracción de casilla recorrida por fotograma).
 
   * Implementamos el método `start_move(path)` para inicializar la ruta y `update_movement()` para desplazar gradualmente al personaje hacia cada casilla intermedia hasta completar el trayecto.
 
