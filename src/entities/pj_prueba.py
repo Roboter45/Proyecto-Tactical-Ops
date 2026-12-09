@@ -1,11 +1,33 @@
 import pyxel
 
+# Catálogo base de clases: preparado para ampliar estadísticas (HP, ataque, etc.) en el futuro
+UNIT_CLASSES = {
+    "Heavy": {
+        "movement_range": 2,
+        "color": 8,  # Rojo
+        "desc": "Alta resistencia, movilidad reducida",
+    },
+    "Medium": {
+        "movement_range": 4,
+        "color": 9,  # Naranja
+        "desc": "Unidad equilibrada estandar",
+    },
+    "Light": {
+        "movement_range": 6,
+        "color": 12,  # Azul claro
+        "desc": "Explorador rapido de largo alcance",
+    },
+}
+
 
 class PjPrueba:
-    def __init__(self, x: int, y: int, name: str = "prueba 1", color: int = 8) -> None:
+    def __init__(
+        self, x: int, y: int, name: str = "prueba 1", unit_class: str = "Medium"
+    ) -> None:
         self.x = x
         self.y = y
         self.name = name
+        self.unit_class = unit_class
 
         # Coordenadas visuales decimales para interpolar el movimiento suave
         self.visual_x = float(x)
@@ -16,16 +38,15 @@ class PjPrueba:
         self.is_moving = False
         self.move_speed = 0.17  # Casillas por fotograma (menor = más lento)
 
-        # Gestión de color: guardamos el color original para restaurarlo al cancelar o iniciar turno
-        self.color = color
-        self.default_color = color
+        # Cargamos estadísticas y color base desde el catálogo de clases
+        class_data = UNIT_CLASSES.get(unit_class, UNIT_CLASSES["Medium"])
+        self.movement_range = class_data["movement_range"]
+        self.color = class_data["color"]
+        self.default_color = self.color
 
         # Estados de turno y selección
         self.selected = False
         self.has_moved = False  # Controla si la unidad ya gastó su movimiento en el turno actual
-
-        # Estadística de alcance (usada por el algoritmo BFS de BattleState)
-        self.movement_range = 4
 
     def interact(self) -> None:
         # Alterna el estado de selección y actualiza su color visual

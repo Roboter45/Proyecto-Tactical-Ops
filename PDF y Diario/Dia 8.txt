@@ -1,0 +1,35 @@
+DIA 8: Hemos implementado un sistema escalable de clases de personaje (`Heavy`, `Medium` y `Light`), permitiendo elegir la clase en la pantalla previa (`BriefingState`) antes de desplegar la unidad en el tablero (`BattleState`).
+
+======================================================================
+1. CATÁLOGO DE CLASES ORIENTADO A DATOS (src/entities/pj_prueba.py)
+======================================================================
+- Qué hemos hecho:
+  * Definimos el diccionario centralizado `UNIT_CLASSES` con las tres clases base (`Heavy` con rango 2, `Medium` con rango 4 y `Light` con rango 6), asociando a cada una un color identificativo y una breve descripción.
+  * Actualizamos el constructor de `PjPrueba` para recibir el parámetro `unit_class` (con `"Medium"` por defecto) y cargar automáticamente su `movement_range` y color base desde `UNIT_CLASSES`, manteniendo intacta la interpolación de movimiento del Día 7.
+
+- Por qué se hace así:
+  * Utilizar un diccionario de configuración (*Data-Driven Design*) evita crear múltiples subclases rígidas o cadenas de `if/elif`, permitiendo ampliar fácilmente las estadísticas futuras (puntos de vida, ataque, defensa, alcance de armas o nuevas clases) desde un único punto.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Apliqué un enfoque orientado a datos definiendo un catálogo `UNIT_CLASSES` en `pj_prueba.py`; de esta forma `PjPrueba` instancia sus atributos dinámicamente según la clase recibida y el sistema queda preparado para escalar a más clases y estadísticas sin alterar la lógica de batalla."
+
+======================================================================
+2. SELECTOR DE CLASE EN BRIEFING E INYECCIÓN EN BATALLA (src/states/briefing_state.py, src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Transformamos `BriefingState` en un menú interactivo navegable con `W`/`S` o flechas donde el jugador previsualiza cada clase, su color y su alcance de movimiento antes de iniciar la misión con `E`, `ESPACIO` o `ENTER`.
+  * Modificamos `BattleState.__init__()` para aceptar el parámetro `selected_class` desde `BriefingState`, instanciando la unidad inicial con dicha clase y mostrando su etiqueta en la barra de estado inferior al seleccionarla.
+
+- Por qué se hace así:
+  * Pasar la elección como parámetro entre estados desacopla la fase de preparación del combate, evitando variables globales y permitiendo volver al briefing con `[B]` para probar distintas configuraciones al instante.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Desacoplé la selección previa de personaje en `BriefingState` e inyecté la clase elegida en el constructor de `BattleState`, manteniendo la comunicación limpia entre estados dentro de la máquina de estados del juego."
+
+======================================================================
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+======================================================================
+- Guardar los cambios del Día 8 en el repositorio remoto ejecutando:
+  git add .
+  git commit -m "feat: add selectable unit classes (Heavy, Medium, Light) in briefing"
+  git push

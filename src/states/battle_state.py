@@ -10,16 +10,16 @@ class BattleState(BaseState):
     GRID_COLS = 15
     GRID_ROWS = 10
 
-    def __init__(self, app) -> None:
+    def __init__(self, app, selected_class: str = "Medium") -> None:
         super().__init__(app)
         self.cursor_x = 0
         self.cursor_y = 0
 
-        # Lista de unidades en el tablero (preparada para 1 o varios personajes)
+        # Lista de unidades en el tablero: creamos la unidad con la clase elegida en BriefingState
         self.units = [
-            PjPrueba(x=3, y=3, name="Soldado 1", color=8),
+            PjPrueba(x=3, y=3, name="Soldado 1", unit_class=selected_class),
             # Puedes añadir más unidades aquí cuando quieras, ej:
-            # PjPrueba(x=4, y=6, name="Soldado 2", color=10),
+            # PjPrueba(x=4, y=6, name="Soldado 2", unit_class="Heavy"),
         ]
         self.selected_unit = None  # Apunta al personaje seleccionado en este momento
         self.moving_unit = None    # Apunta al personaje que está ejecutando su animación de movimiento
@@ -226,7 +226,7 @@ class BattleState(BaseState):
         elif self.out_of_range_timer > 0:
             msg = "Fuera de rango o bloqueada | [Q]"
         elif self.selected_unit is not None:
-            msg = f"{self.selected_unit.name}: [E] Mover | [Q] Cancelar"
+            msg = f"{self.selected_unit.name} [{self.selected_unit.unit_class}]: [E] Mover | [Q] Cancelar"
         else:
             msg = f"Turno {self.turn_count} | [E] Accion / Estado | [B] Briefing"
         pyxel.text(4, 150, msg, 7)
