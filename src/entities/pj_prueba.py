@@ -22,12 +22,18 @@ UNIT_CLASSES = {
 
 class PjPrueba:
     def __init__(
-        self, x: int, y: int, name: str = "prueba 1", unit_class: str = "Medium"
+        self,
+        x: int,
+        y: int,
+        name: str = "prueba 1",
+        unit_class: str = "Medium",
+        team: str = "player",
     ) -> None:
         self.x = x
         self.y = y
         self.name = name
         self.unit_class = unit_class
+        self.team = team
 
         # Coordenadas visuales decimales para interpolar el movimiento suave
         self.visual_x = float(x)
@@ -101,6 +107,10 @@ class PjPrueba:
 
         # Dibujamos el cuerpo circular de la unidad con su color de estado actual
         pyxel.circ(draw_x, draw_y, radius, self.color)
+
+        # Marca distintiva para unidades rivales cuando no están seleccionadas
+        if self.team == "enemy" and not self.selected:
+            pyxel.circb(draw_x, draw_y, radius + 1, 8)
 
         # Si está seleccionada, añadimos un aro exterior blanco (7) para destacarla
         if self.selected:

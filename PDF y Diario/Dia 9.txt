@@ -1,0 +1,36 @@
+DIA 9: Hemos incorporado una unidad rival controlable de tipo "Medium" (`Rival Medium`) en el tablero y hemos estructurado el flujo de turno en dos fases secuenciales obligatorias ("Tu turno" -> "Turno rival") antes de avanzar al siguiente turno.
+
+======================================================================
+1. IDENTIFICACIÓN DE FACCIÓN Y DIFERENCIACIÓN VISUAL (src/entities/pj_prueba.py)
+======================================================================
+- Qué hemos hecho:
+  * Añadimos el parámetro `team` (con `"player"` por defecto y soporte para `"enemy"`) en el constructor de `PjPrueba`.
+  * Incorporamos un aro exterior rojo distintivo en `draw()` para las unidades rivales cuando no están seleccionadas, manteniendo intacto el catálogo `UNIT_CLASSES` y la interpolación paso a paso (`visual_x`, `visual_y`, `path`, `update_movement()`).
+
+- Por qué se hace así:
+  * Distinguir la facción en la propia entidad permite diferenciar visualmente los bandos en el tablero y prepara la arquitectura para futuras reglas de combate e inteligencia artificial sin duplicar clases ni alterar la lógica de movimiento.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Amplié `PjPrueba` con un atributo de bando (`team`) y su representación visual correspondiente para integrar un soldado rival de tipo `Medium` reutilizando el catálogo de clases y el sistema de animación existente."
+
+======================================================================
+2. FLUJO DE TURNOS POR FASES Y CONTROL DEL RIVAL (src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Añadimos la unidad `Rival Medium` (`unit_class="Medium"`, `team="enemy"`) en una posición inicial libre del tablero dentro de `self.units`.
+  * Implementamos el control de fase de turno mediante `self.turn_phase` (`"player"` al iniciar el turno y `"enemy"` tras mover la unidad aliada), bloqueando la selección de unidades fuera de su fase correspondiente.
+  * Sincronizamos el cierre de turno al finalizar la animación de movimiento de la unidad rival llamando a `_start_new_turn()`, y actualizamos la barra inferior en `draw()` para mostrar la fase activa (`Tu turno` / `Turno rival`), la etiqueta `[RIVAL]` y avisos contextuales si se intenta mover fuera de turno.
+
+- Por qué se hace así:
+  * Establecer un ciclo estricto de fases garantiza el orden táctico (jugador primero, rival después) y valida la convivencia, colisión y alternancia entre múltiples unidades antes de sustituir el control manual del rival por una IA autónoma en la siguiente iteración.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Estructuré el sistema de turnos de `BattleState` mediante una máquina de fases (`turn_phase`) que obliga a completar la acción del jugador antes de habilitar la fase del rival, cerrando el ciclo de turno al terminar ambas animaciones y ofreciendo retroalimentación dinámica en la interfaz."
+
+======================================================================
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+======================================================================
+- Guardar los cambios del Día 9 en el repositorio remoto ejecutando:
+  git add .
+  git commit -m "feat: add Medium enemy unit and sequential player/enemy turn phases"
+  git push
