@@ -1,0 +1,47 @@
+DIA 11: Hemos refactorizado `BattleState` aplicando el principio de responsabilidad única (SRP), extrayendo la lógica del tablero, el gestor de turnos/fases y el HUD táctico a submódulos independientes dentro de `src/systems/` y `src/ui/`.
+
+======================================================================
+1. EXTRACCIÓN DEL MAPA Y BÚSQUEDA DE RUTAS (src/systems/battle_map.py)
+======================================================================
+- Qué hemos hecho:
+  * Creamos la clase `BattleMap` en `src/systems/battle_map.py` para encapsular las dimensiones de la cuadrícula (`TILE_SIZE`, `GRID_COLS`, `GRID_ROWS`), el conjunto de obstáculos (`obstacles`), las consultas de ocupación (`is_wall`, `get_unit_at`, `is_tile_free`) y el algoritmo de búsqueda en anchura (`get_reachable_tiles` mediante BFS).
+  * Trasladamos a `BattleMap` el renderizado del terreno (`draw_obstacles`) y del área de alcance (`draw_move_range`).
+
+- Por qué se hace así:
+  * Aislar las consultas espaciales y el pathfinding evita que `BattleState` crezca desmesuradamente y deja el cálculo de rutas reutilizable tanto para las unidades del jugador como para la futura inteligencia artificial del rival.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Desacoplé la lógica espacial y el algoritmo BFS de cálculo de alcance en `BattleMap` dentro de `src/systems/`, separando el modelo del tablero del flujo de control de estados."
+
+======================================================================
+2. GESTIÓN MODULAR DE TURNOS Y FASES (src/systems/turn_manager.py)
+======================================================================
+- Qué hemos hecho:
+  * Creamos `TurnManager` en `src/systems/turn_manager.py` para centralizar el contador de turnos (`turn_count`), el control secuencial de fase (`turn_phase`: `player` -> `enemy`), el reinicio de turno (`start_new_turn`) y el cierre de acción por unidad (`finish_unit_action`).
+
+- Por qué se hace así:
+  * Encapsular las reglas de progresión de turnos en un gestor dedicado simplifica el mantenimiento y facilita escalar en el futuro a múltiples unidades por bando o fases automáticas de IA sin alterar la escena principal.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Extraje la máquina de fases y el ciclo de turnos a `TurnManager`, logrando que las transiciones entre el turno del jugador y el del rival sean independientes de la entrada de usuario y el renderizado."
+
+======================================================================
+3. DESACOPLAMIENTO DEL HUD TÁCTICO Y ORQUESTACIÓN (src/ui/battle_hud.py, src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Creamos `BattleHUD` en `src/ui/battle_hud.py` para encargarse del dibujado del cursor táctico (`draw_cursor`) y de la barra inferior de ayuda contextual (`draw_status_bar`) según la prioridad de estados activos.
+  * Simplificamos `BattleState` (`src/states/battle_state.py`) para que actúe exclusivamente como coordinador entre entrada de usuario, menús modales (`UnitMenu` y `TileMenu`), animaciones de movimiento y los nuevos submódulos.
+
+- Por qué se hace así:
+  * Mantener `BattleState` como un orquestador ligero previene el antipatrón *God Object* y deja una arquitectura limpia y escalable para incorporar combate, puntos de vida (HP) e IA enemiga en las siguientes sesiones.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Refactoricé `BattleState` en una arquitectura modular compuesta por `BattleMap`, `TurnManager` y `BattleHUD`, reduciendo la complejidad de la clase principal y preparando el motor para las mecánicas de combate e IA."
+
+======================================================================
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+======================================================================
+- Guardar los cambios del Día 11 en el repositorio remoto ejecutando:
+  git add .
+  git commit -m "refactor: modularize BattleState into BattleMap, TurnManager, and BattleHUD"
+  git push
