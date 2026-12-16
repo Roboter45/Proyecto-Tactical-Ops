@@ -4,7 +4,7 @@ import pyxel
 class TileMenu:
     def __init__(self) -> None:
         self.is_open = False
-        self.options = ["Pasar turno", "Briefing", "Cerrar"]
+        self.options = ["Unidades", "Opciones", "Saltar turno", "Briefing", "Cerrar"]
         self.index = 0
         self.col = 0
         self.row = 0
@@ -21,7 +21,7 @@ class TileMenu:
         self.is_open = False
 
     def update(self) -> str | None:
-        """Devuelve la opción elegida ('Pasar turno', 'Briefing'), 'CLOSED' si se cierra, o None si sigue navegando."""
+        """Devuelve la opción elegida ('Unidades', 'Opciones', 'Saltar turno', 'Briefing'), 'CLOSED' o None."""
         if pyxel.btnp(pyxel.KEY_UP) or pyxel.btnp(pyxel.KEY_W):
             self.index = (self.index - 1) % len(self.options)
         elif pyxel.btnp(pyxel.KEY_DOWN) or pyxel.btnp(pyxel.KEY_S):
@@ -39,8 +39,8 @@ class TileMenu:
         if not self.is_open:
             return
 
-        box_w = 104
-        box_h = 74
+        box_w = 108
+        box_h = 96
         # Si el cursor está en la mitad derecha, abre el panel a la izquierda
         box_x = 8 if self.col >= 8 else screen_width - box_w - 8
         box_y = 12

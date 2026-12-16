@@ -3,6 +3,7 @@ import pyxel
 from states.base_state import BaseState
 from entities.pj_prueba import PjPrueba
 from ui.tile_menu import TileMenu
+from ui.unit_menu import UnitMenu
 
 
 class BattleState(BaseState):
@@ -22,8 +23,10 @@ class BattleState(BaseState):
         ]
         self.selected_unit = None  # Apunta al personaje seleccionado en este momento
         self.moving_unit = None    # Apunta al personaje que está ejecutando su animación de movimiento
+        self.pre_move_pos: tuple[int, int] | None = None  # Posición previa por si cancela tras moverse
 
-        self.out_of_range_timer = 0  # Para mostrar aviso temporal si pulsa fuera de rango
+        self.out_of_range_timer = 0  # Para mostrar aviso temporal si pulsa fuera de rango o en opción pendiente
+        self.status_notice = ""      # Mensaje contextual cuando se activa un aviso temporal
         self.obstacles = {
             (5, 0), (5, 1),
             (8, 2), (9, 2), (8, 3),
@@ -33,8 +36,9 @@ class BattleState(BaseState):
         # Diccionario: {(col, row): [(paso1_x, paso1_y), ..., (col, row)]}
         self.reachable_tiles: dict[tuple[int, int], list[tuple[int, int]]] = {}
 
-        # Componente UI desacoplado para la ventana de estado de casilla y contador de turnos
+        # Componentes UI desacoplados para el menú general de mapa y el menú de unidad
         self.tile_menu = TileMenu()
+        self.unit_menu = UnitMenu()
         self.turn_count = 1
         self.turn_phase = "player"  # "player" -> "enemy" -> siguiente turno
 
@@ -64,7 +68,36 @@ class BattleState(BaseState):
             unit.selected = False
             unit.color = unit.default_color
         self.selected_unit = None
+        self.pre_move_pos = None
         self.reachable_tiles.clear()
+
+    def _finish_unit_action(self, unit: PjPrueba) -> None:
+        # Confirma la acción de la unidad y avanza de fase ("player" -> "enemy" -> nuevo turno)
+        moved_team = unit.team
+        unit.selected = False
+        unit.has_moved = True
+        unit.color = 13  # Color gris/apagado indicando que ya actuó en este turno
+        self.selected_unit = None
+        self.pre_move_pos = None
+        self.reachable_tiles.clear()
+
+        if moved_team == "player":
+            self.turn_phase = "enemy"
+        else:
+            self._start_new_turn()
+
+    def _undo_pending_move(self) -> None:
+        # Si abrió el menú tras desplazarse y cancela, devuelve la unidad a su casilla original
+        if self.selected_unit is not None and self.pre_move_pos is not None:
+            ox, oy = self.pre_move_pos
+            self.selected_unit.x = ox
+            self.selected_unit.y = oy
+            self.selected_unit.visual_x = float(ox)
+            self.selected_unit.visual_y = float(oy)
+            self.cursor_x = ox
+            self.cursor_y = oy
+            self.pre_move_pos = None
+            self.reachable_tiles = self._get_reachable_tiles(self.selected_unit)
 
     def _check_auto_end_turn(self) -> None:
         # Si todas las unidades ya han movido (no queda ninguna con has_moved == False), pasa de turno
@@ -93,27 +126,46 @@ class BattleState(BaseState):
     def update(self) -> None:
         if self.out_of_range_timer > 0:
             self.out_of_range_timer -= 1
+            if self.out_of_range_timer == 0:
+                self.status_notice = ""
 
-        # Si hay una unidad moviéndose, actualizamos su animación y bloqueamos controles hasta que llegue
+        # Si hay una unidad moviéndose, actualizamos su animación y al llegar abrimos su menú de acción
         if self.moving_unit is not None:
             finished = self.moving_unit.update_movement()
             if finished:
-                moved_team = self.moving_unit.team
-                self.moving_unit.has_moved = True
-                self.moving_unit.color = 13  # Color gris/apagado indicando que ya movió
+                arrived_unit = self.moving_unit
                 self.moving_unit = None
-
-                if moved_team == "player":
-                    self.turn_phase = "enemy"
-                else:
-                    self._start_new_turn()
+                self.selected_unit = arrived_unit
+                self.selected_unit.selected = True
+                self.selected_unit.color = 11
+                self.reachable_tiles.clear()
+                self.unit_menu.open(arrived_unit)
             return
 
-        # 0. Si la ventana de estado está abierta, bloqueamos el mapa y delegamos el input a la UI
+        # 0a. Si el menú de unidad está abierto, bloqueamos el mapa y gestionamos su acción
+        if self.unit_menu.is_open:
+            action = self.unit_menu.update()
+            if action == "Esperar" and self.selected_unit is not None:
+                self._finish_unit_action(self.selected_unit)
+            elif action in ("Inventario", "Datos"):
+                # Reabrimos el menú para que el jugador pueda elegir otra acción (como Esperar)
+                if self.selected_unit is not None:
+                    self.unit_menu.open(self.selected_unit)
+                self.status_notice = f"{action}: proximamente"
+                self.out_of_range_timer = 45
+            elif action in ("CLOSED", "Cerrar"):
+                # Si se había movido antes de abrir el menú, deshacemos el desplazamiento
+                self._undo_pending_move()
+            return
+
+        # 0b. Si la ventana general de estado está abierta, bloqueamos el mapa y delegamos a TileMenu
         if self.tile_menu.is_open:
             action = self.tile_menu.update()
-            if action == "Pasar turno":
-                self._start_new_turn()  # Paso de turno manual desde el menú
+            if action == "Saltar turno":
+                self._start_new_turn()  # Paso de turno manual desde el menú general
+            elif action in ("Unidades", "Opciones"):
+                self.status_notice = f"{action}: proximamente | [Q]"
+                self.out_of_range_timer = 45
             elif action == "Briefing":
                 from states.briefing_state import BriefingState
 
@@ -137,32 +189,40 @@ class BattleState(BaseState):
             self.selected_unit.selected = False
             self.selected_unit.color = self.selected_unit.default_color
             self.selected_unit = None
+            self.pre_move_pos = None
             self.reachable_tiles.clear()
             self.out_of_range_timer = 0
+            self.status_notice = ""
 
-        # 2. Lógica de selección, colocación o apertura de ventana de estado con [E] o ESPACIO
+        # 2. Lógica de selección, menú de unidad, movimiento o apertura de menú general
         if pyxel.btnp(pyxel.KEY_E) or pyxel.btnp(pyxel.KEY_SPACE):
             if self.selected_unit is None:
                 unit_under_cursor = self._get_unit_at(self.cursor_x, self.cursor_y)
 
                 if unit_under_cursor is not None:
-                    # Solo permitimos seleccionarlo si aún no ha gastado su movimiento este turno
+                    # Solo permitimos seleccionarlo si pertenece a la fase activa y no ha actuado
                     if unit_under_cursor.team != self.turn_phase:
+                        self.status_notice = ""
                         self.out_of_range_timer = 45
                     elif not unit_under_cursor.has_moved:
                         self.selected_unit = unit_under_cursor
                         self.selected_unit.selected = True
                         self.selected_unit.color = 11  # Color claro al seleccionarlo
+                        self.pre_move_pos = None
                         self.reachable_tiles = self._get_reachable_tiles(self.selected_unit)
                 else:
-                    # Si pulsamos en cualquier casilla sin personaje, abrimos el menú de estado
+                    # Sin unidad seleccionada y sobre casilla libre: abrimos el menú general
                     is_wall = (self.cursor_x, self.cursor_y) in self.obstacles
                     self.tile_menu.open(self.cursor_x, self.cursor_y, is_wall)
             else:
-                # Iniciamos la animación si la casilla destino está en las alcanzables
                 target = (self.cursor_x, self.cursor_y)
-                if target in self.reachable_tiles:
+                # Si pulsa sobre la propia casilla de la unidad seleccionada, abre su menú de acciones
+                if target == (self.selected_unit.x, self.selected_unit.y):
+                    self.pre_move_pos = None
+                    self.unit_menu.open(self.selected_unit)
+                elif target in self.reachable_tiles:
                     path = self.reachable_tiles[target]
+                    self.pre_move_pos = (self.selected_unit.x, self.selected_unit.y)
                     self.selected_unit.selected = False
                     self.selected_unit.start_move(path)
                     self.moving_unit = self.selected_unit
@@ -170,7 +230,9 @@ class BattleState(BaseState):
                     self.selected_unit = None
                     self.reachable_tiles.clear()
                     self.out_of_range_timer = 0
+                    self.status_notice = ""
                 else:
+                    self.status_notice = ""
                     self.out_of_range_timer = 45  # Muestra aviso ~1.5s (a 30 FPS)
 
         # Volver al briefing directamente con [B]
@@ -214,7 +276,7 @@ class BattleState(BaseState):
         self._draw_obstacles()
 
         # 2. Dibujamos el rango de movimiento para que quede debajo de los personajes y cursor
-        if self.selected_unit is not None:
+        if self.selected_unit is not None and not self.unit_menu.is_open:
             self._draw_move_range()
 
         # 3. Dibujamos todas las unidades del escuadrón y el cursor (oculto durante animación)
@@ -223,37 +285,48 @@ class BattleState(BaseState):
         if self.moving_unit is None:
             self._draw_cursor()
 
-        # 4. Dibujamos la ventana modal de estado por encima de todo el tablero si está activa
+        # 4. Dibujamos las ventanas modales por encima de todo el tablero si están activas
         self.tile_menu.draw(self.turn_count, self.GRID_COLS * self.TILE_SIZE)
+        self.unit_menu.draw(self.GRID_COLS * self.TILE_SIZE)
 
         # 5. Barra inferior de ayuda dinámica según el contexto activo y la fase del turno
         if self.moving_unit is not None:
             msg = f"Moviendo a {self.moving_unit.name}..."
+        elif self.unit_menu.is_open:
+            if self.status_notice:
+                msg = self.status_notice
+            elif self.pre_move_pos is not None:
+                msg = "W/S: Elegir | [E] Aceptar | [Q] Deshacer mov"
+            else:
+                msg = "W/S: Elegir | [E] Aceptar | [Q] Volver"
         elif self.tile_menu.is_open:
             msg = "W/S: Elegir | [E] Aceptar | [Q] Cerrar"
         elif self.out_of_range_timer > 0:
-            # Comprobamos si el aviso viene de intentar actuar fuera de la fase actual
-            unit_at_cursor = self._get_unit_at(self.cursor_x, self.cursor_y)
-            if (
-                self.turn_phase == "enemy"
-                and unit_at_cursor is not None
-                and unit_at_cursor.team == "player"
-            ):
-                msg = "Ya movio tu unidad | Toca mover al rival"
-            elif (
-                self.turn_phase == "player"
-                and unit_at_cursor is not None
-                and unit_at_cursor.team == "enemy"
-            ):
-                msg = "Primero mueve a tu unidad"
+            if self.status_notice:
+                msg = self.status_notice
             else:
-                msg = "Fuera de rango o bloqueada | [Q]"
+                # Comprobamos si el aviso viene de intentar actuar fuera de la fase actual
+                unit_at_cursor = self._get_unit_at(self.cursor_x, self.cursor_y)
+                if (
+                    self.turn_phase == "enemy"
+                    and unit_at_cursor is not None
+                    and unit_at_cursor.team == "player"
+                ):
+                    msg = "Ya movio tu unidad | Toca mover al rival"
+                elif (
+                    self.turn_phase == "player"
+                    and unit_at_cursor is not None
+                    and unit_at_cursor.team == "enemy"
+                ):
+                    msg = "Primero mueve a tu unidad"
+                else:
+                    msg = "Fuera de rango o bloqueada | [Q]"
         elif self.selected_unit is not None:
             # Marcamos con [RIVAL] cuando la unidad seleccionada pertenece al bando enemigo
             tag = " [RIVAL]" if self.selected_unit.team == "enemy" else ""
             msg = (
                 f"{self.selected_unit.name}{tag} [{self.selected_unit.unit_class}]: "
-                f"[E] Mover | [Q] Cancelar"
+                f"[E] Mover/Accion | [Q] Cancelar"
             )
         else:
             # Mostramos el turno actual y a quién le corresponde actuar en esta fase

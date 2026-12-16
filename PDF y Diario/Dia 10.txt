@@ -1,0 +1,36 @@
+DIA 10: Hemos implementado un sistema dual de menús contextuales (`UnitMenu` y `TileMenu`) con opción de "Esperar" sin necesidad de desplazarse, apertura automática del menú de unidad al finalizar un movimiento y posibilidad de deshacer el desplazamiento antes de confirmar la acción.
+
+======================================================================
+1. MENÚ DE ACCIONES DE UNIDAD Y FLUJO POST-MOVIMIENTO (src/ui/unit_menu.py, src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Creamos el componente desacoplado `UnitMenu` (`src/ui/unit_menu.py`) con las opciones `Esperar`, `Inventario`, `Datos` y `Cerrar`, preparado para incorporar `Atacar` y futuras acciones tácticas.
+  * Permitimos abrir `UnitMenu` tanto al volver a pulsar `[E]`/`ESPACIO` sobre la propia casilla de una unidad seleccionada como automáticamente al completar su animación de desplazamiento.
+  * Implementamos `_finish_unit_action()` para confirmar la acción (`Esperar`), marcar la unidad como actuada y avanzar la fase del turno (`player` -> `enemy` -> nuevo turno), además de `_undo_pending_move()` para devolver la unidad a su casilla previa (`pre_move_pos`) si el jugador cancela con `[Q]` o `Cerrar` tras moverse.
+
+- Por qué se hace así:
+  * Separar la confirmación de acción del desplazamiento evita bloquear al jugador cuando desea mantener la posición y sigue el estándar de los RPG tácticos por turnos, dejando la arquitectura lista para evaluar objetivos en rango de ataque tras moverse.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Desacoplé un nuevo componente `UnitMenu` que se activa tanto en la posición actual como al término de la animación de ruta, incorporando confirmación de acción (`Esperar`) y reversión de movimiento (`_undo_pending_move`) dentro del ciclo de fases."
+
+======================================================================
+2. AMPLIACIÓN DEL MENÚ GENERAL DE MAPA (src/ui/tile_menu.py, src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Ampliamos `TileMenu` con las opciones `Unidades`, `Opciones`, `Saltar turno`, `Briefing` y `Cerrar` cuando el jugador interactúa sin ninguna unidad seleccionada.
+  * Conectamos `Saltar turno` y `Briefing` con la máquina de estados y preparamos avisos contextuales en la barra inferior para las secciones pendientes (`Unidades`, `Opciones`, `Inventario`, `Datos`).
+
+- Por qué se hace así:
+  * Diferenciar el menú de unidad del menú general del mapa clarifica la interacción según el contexto del cursor y establece la estructura definitiva de navegación para futuras pantallas de gestión.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Estructuré la interfaz en dos menús contextuales independientes (`UnitMenu` y `TileMenu`) para separar las decisiones tácticas individuales de las opciones globales de partida."
+
+======================================================================
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+======================================================================
+- Guardar los cambios del Día 10 en el repositorio remoto ejecutando:
+  git add .
+  git commit -m "feat: add UnitMenu with post-move actions, undo move, and expanded TileMenu"
+  git push
