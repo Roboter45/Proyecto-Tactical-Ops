@@ -6,8 +6,13 @@ class BattleMap:
     TILE_SIZE = 16
     GRID_COLS = 15
     GRID_ROWS = 10
+    HAZARD_DAMAGE = 5
 
-    def __init__(self, obstacles: set[tuple[int, int]] | None = None) -> None:
+    def __init__(
+        self,
+        obstacles: set[tuple[int, int]] | None = None,
+        hazard_tiles: set[tuple[int, int]] | None = None,
+    ) -> None:
         # Conjunto de coordenadas (col, row) bloqueadas por muros u obstáculos fijos
         self.obstacles: set[tuple[int, int]] = (
             set(obstacles)
@@ -19,6 +24,12 @@ class BattleMap:
                 (6, 7), (6, 8),
             }
         )
+        # Casillas rojas de peligro que quitan vida al pasar por encima
+        self.hazard_tiles: set[tuple[int, int]] = (
+            set(hazard_tiles)
+            if hazard_tiles is not None
+            else {(4, 3)}
+        )
 
     @property
     def width_px(self) -> int:
@@ -27,6 +38,8 @@ class BattleMap:
 
     def is_wall(self, col: int, row: int) -> bool:
         return (col, row) in self.obstacles
+    def is_hazard(self, col: int, row: int) -> bool:
+        return (col, row) in self.hazard_tiles
 
     def get_unit_at(self, units: list, col: int, row: int):
         # Devuelve la unidad situada en (col, row), o None si la casilla está vacía
@@ -74,6 +87,12 @@ class BattleMap:
             px = col * self.TILE_SIZE
             py = row * self.TILE_SIZE
             pyxel.rect(px + 1, py + 1, self.TILE_SIZE - 2, self.TILE_SIZE - 2, 5)
+    def draw_hazards(self) -> None:
+        # Dibuja cada casilla de peligro en rojo (color 8)
+        for col, row in self.hazard_tiles:
+            px = col * self.TILE_SIZE
+            py = row * self.TILE_SIZE
+            pyxel.rect(px + 1, py + 1, self.TILE_SIZE - 2, self.TILE_SIZE - 2, 8)
 
     def draw_move_range(
         self, reachable_tiles: dict[tuple[int, int], list[tuple[int, int]]]

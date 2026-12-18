@@ -4,6 +4,7 @@ from entities.pj_prueba import PjPrueba
 from systems.battle_map import BattleMap
 from systems.turn_manager import TurnManager
 from ui.battle_hud import BattleHUD
+from ui.pj_hud import pjHUD
 from ui.tile_menu import TileMenu
 from ui.unit_menu import UnitMenu
 
@@ -36,6 +37,7 @@ class BattleState(BaseState):
         self.battle_map = BattleMap()
         self.turn_manager = TurnManager()
         self.hud = BattleHUD(tile_size=self.TILE_SIZE, status_y=150)
+        self.health_hud = pjHUD(status_y=self.hud.status_y)
         self.tile_menu = TileMenu()
         self.unit_menu = UnitMenu()
 
@@ -140,7 +142,26 @@ class BattleState(BaseState):
 
         # Si hay una unidad moviéndose, actualizamos su animación y bloqueamos controles hasta que llegue
         if self.moving_unit is not None:
-            if self.moving_unit.update_movement():
+            prev_tile = (self.moving_unit.x, self.moving_unit.y)
+            finished = self.moving_unit.update_movement()
+            new_tile = (self.moving_unit.x, self.moving_unit.y)
+
+            # Si el jugador pisa o cruza una casilla roja, pierde 5 PV una sola vez por entrada
+            if (
+                new_tile != prev_tile
+                and self.moving_unit.team == "player"
+                and self.battle_map.is_hazard(*new_tile)
+            ):
+                self.moving_unit.take_damage(self.battle_map.HAZARD_DAMAGE)
+                self._show_notice(f"-{self.battle_map.HAZARD_DAMAGE} PV!", 60)
+                if self.moving_unit.hp <= 0:
+                    from states.title_state import TitleState
+
+                    self.moving_unit = None
+                    self.app.set_state(TitleState(self.app))
+                    return
+
+            if finished:
                 arrived_unit = self.moving_unit
                 self.moving_unit = None
                 self.selected_unit = arrived_unit
@@ -197,8 +218,9 @@ class BattleState(BaseState):
     def draw(self) -> None:
         pyxel.cls(3)
 
-        # 1. Dibujamos los obstáculos del mapa
+        # 1. Dibujamos los obstáculos y las casillas de peligro del mapa
         self.battle_map.draw_obstacles()
+        self.battle_map.draw_hazards()
 
         # 2. Dibujamos el rango de movimiento para que quede debajo de los personajes y cursor
         if self.selected_unit is not None and not self.unit_menu.is_open:
@@ -230,3 +252,7 @@ class BattleState(BaseState):
             turn_phase=self.turn_manager.turn_phase,
             unit_at_cursor=unit_at_cursor,
         )
+
+        # 6. HUD independiente de vida del jugador principal
+        player_unit = next((u for u in self.units if u.team == "player"), None)
+        self.health_hud.draw(player_unit)

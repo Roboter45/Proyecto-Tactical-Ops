@@ -1,0 +1,53 @@
+DIA 12: Hemos implementado el sistema de puntos de vida (PV) dependiente de la clase en `PjPrueba`, hemos extraído el indicador visual de vida a un componente independiente (`src/ui/health_hud.py`) y hemos añadido casillas rojas de peligro en `BattleMap` que infligen daño al pasar por encima y devuelven al menú principal al llegar a 0 PV.
+
+======================================================================
+1. PUNTOS DE VIDA POR CLASE ORIENTADOS A DATOS (src/entities/pj_prueba.py, src/states/briefing_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Ampliamos el diccionario `UNIT_CLASSES` en `src/entities/pj_prueba.py` añadiendo el atributo `max_hp` para cada clase (`Heavy`: 35 PV, `Medium`: 25 PV y `Light`: 15 PV).
+  * Actualizamos el constructor de `PjPrueba` para inicializar `self.max_hp` y `self.hp` a partir de la clase seleccionada, y añadimos el método `take_damage(amount)` para restar vida asegurando que no baje de 0 mediante `max(0, self.hp - amount)`.
+  * Opcionalmente en `BriefingState`, se puede mostrar `PV` junto al rango de movimiento en el listado de selección para previsualizar la resistencia de cada clase antes de iniciar la misión.
+
+- Por qué se hace así:
+  * Mantener `max_hp` dentro del catálogo `UNIT_CLASSES` sigue el enfoque orientado a datos (*Data-Driven Design*) del Día 8, evitando condicionales dispersos y dejando la entidad preparada para futuros combates y curaciones.
+  * Encapsular la reducción de vida en `take_damage()` garantiza la integridad del estado (`hp >= 0`) desde la propia entidad y simplifica futuras reglas de defensa o blindaje.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Amplié el catálogo `UNIT_CLASSES` con la estadística `max_hp` y encapsulé la modificación de salud en el método `take_damage()` dentro de `PjPrueba`, manteniendo la coherencia del diseño orientado a datos y preparando las entidades para el sistema de combate."
+
+======================================================================
+2. DESACOPLAMIENTO DEL HUD DE VIDA (src/ui/health_hud.py, src/ui/battle_hud.py)
+======================================================================
+- Qué hemos hecho:
+  * Creamos el módulo independiente `HealthHUD` dentro de `src/ui/health_hud.py` encargado únicamente de renderizar la vida de la unidad principal en formato `PV:XX/XX` en la esquina inferior derecha (`:02d` para mantener siempre dos dígitos).
+  * Retiramos la responsabilidad de pintar la vida de `BattleHUD` (`src/ui/battle_hud.py`) y compactamos los textos de `selected_unit` en la barra inferior para garantizar que el mensaje contextual y el contador `PV:XX/XX` nunca se solapen dentro de los 240 px de ancho.
+  * Conectamos `self.health_hud` desde `BattleState` usando la misma coordenada vertical `self.hud.status_y`.
+
+- Por qué se hace así:
+  * Extraer la vida a su propio componente sigue el principio de responsabilidad única (SRP) aplicado en el Día 11: permite mejorar visualmente el indicador más adelante (por ejemplo, añadiendo una barra gráfica, iconos o cambios de color según el porcentaje de vida) tocando únicamente `health_hud.py`.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Aislé la visualización de los puntos de vida en un módulo propio (`HealthHUD`) alineado con la barra de estado de `BattleHUD`, facilitando futuras mejoras visuales de la interfaz sin acoplar lógica adicional en el orquestador."
+
+======================================================================
+3. CASILLAS DE PELIGRO, DAÑO EN RUTA Y DERROTA (src/systems/battle_map.py, src/states/battle_state.py)
+======================================================================
+- Qué hemos hecho:
+  * Añadimos `HAZARD_DAMAGE = 5` y el conjunto `self.hazard_tiles` (con `(4, 3)` por defecto) en `BattleMap`, junto con los métodos `is_hazard(col, row)` y `draw_hazards()` para renderizar las casillas peligrosas en rojo (`color = 8`) debajo del rango de movimiento, unidades y cursor.
+  * En `BattleState.update()`, durante la animación de `moving_unit`, comparamos la casilla previa (`prev_tile`) y la nueva (`new_tile`) en cada fotograma para detectar la entrada en una casilla roja, tanto si la unidad se detiene en ella como si la atraviesa siguiendo la ruta BFS.
+  * Al pisar una casilla de peligro, se aplica `take_damage(5)`, se muestra un aviso temporal (`-5 PV!`) y, si `hp <= 0`, se reinicia la partida regresando a `TitleState`.
+
+- Por qué se hace así:
+  * Usar un conjunto (`set`) de coordenadas para `hazard_tiles` mantiene las consultas de terreno en tiempo constante $O(1)$, igual que los obstáculos en `self.obstacles`.
+  * Evaluar el cambio de casilla (`new_tile != prev_tile`) durante `update_movement()` asegura que el daño se aplique exactamente una vez por cada entrada y no en cada fotograma que la unidad permanece sobre la celda.
+
+- Cómo explicarlo al tutor / tribunal:
+  "Implementé un conjunto disperso de casillas de peligro en `BattleMap` con consultas $O(1)$ y enlacé su detección al paso a paso de la animación en `BattleState`, aplicando daño al entrar o cruzar la casilla y gestionando la transición de derrota hacia `TitleState` al llegar a 0 PV."
+
+======================================================================
+PRÓXIMO PUNTO DE CONTROL SUGERIDO
+======================================================================
+- Guardar los cambios del Día 12 en el repositorio remoto ejecutando:
+  git add .
+  git commit -m "feat: add class-based HP, HealthHUD module, and damaging hazard tiles"
+  git push

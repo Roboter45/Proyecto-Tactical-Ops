@@ -67,12 +67,11 @@ class BattleHUD:
             else:
                 msg = "Fuera de rango o bloqueada | [Q]"
         elif selected_unit is not None:
-            # Muestra nombre, bando si es rival y controles de movimiento/acción
-            tag = " [RIVAL]" if selected_unit.team == "enemy" else ""
-            msg = (
-                f"{selected_unit.name}{tag} [{selected_unit.unit_class}]: "
-                f"[E] Mover/Accion | [Q] Cancelar"
-            )
+            # Textos compactos para dejar despejada la esquina donde dibuja HealthHUD
+            if selected_unit.team == "enemy":
+                msg = f"{selected_unit.name} [RIVAL]: [E] Mov/Acc | [Q] Canc"
+            else:
+                msg = f"{selected_unit.name} [{selected_unit.unit_class}]: [E] Mov/Acc | [Q] Canc"
         else:
             # Vista libre del tablero: indica el número de turno y a qué bando le toca actuar
             fase_txt = "Turno rival" if turn_phase == "enemy" else "Tu turno"

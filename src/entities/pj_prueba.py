@@ -4,16 +4,19 @@ import pyxel
 UNIT_CLASSES = {
     "Heavy": {
         "movement_range": 2,
+        "max_hp": 35,
         "color": 8,  # Rojo
         "desc": "Alta resistencia, movilidad reducida",
     },
     "Medium": {
         "movement_range": 4,
+        "max_hp": 25,
         "color": 9,  # Naranja
         "desc": "Unidad equilibrada estandar",
     },
     "Light": {
         "movement_range": 6,
+        "max_hp": 15,
         "color": 12,  # Azul claro
         "desc": "Explorador rapido de largo alcance",
     },
@@ -47,6 +50,8 @@ class PjPrueba:
         # Cargamos estadísticas y color base desde el catálogo de clases
         class_data = UNIT_CLASSES.get(unit_class, UNIT_CLASSES["Medium"])
         self.movement_range = class_data["movement_range"]
+        self.max_hp = class_data["max_hp"]
+        self.hp = self.max_hp
         self.color = class_data["color"]
         self.default_color = self.color
 
@@ -120,3 +125,6 @@ class PjPrueba:
         # Distancia Manhattan básica (mantenida como referencia o chequeo rápido sin obstáculos)
         distance = abs(self.x - target_x) + abs(self.y - target_y)
         return 0 < distance <= self.movement_range
+    def take_damage(self, amount: int) -> None:
+        """Resta puntos de vida sin bajar de 0."""
+        self.hp = max(0, self.hp - amount)

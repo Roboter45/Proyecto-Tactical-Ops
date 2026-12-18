@@ -48,7 +48,7 @@ class BriefingState(BaseState):
 
             # Muestra de color de la clase + nombre + rango de movimiento
             pyxel.circ(24, y + 3, 3, data["color"])
-            pyxel.text(32, y, f"{prefix}{class_name.upper()} (Mov: {data['movement_range']})", title_color)
+            pyxel.text(32, y, f"{prefix}{class_name.upper()} (PV:{data['max_hp']} | (Mov: {data['movement_range']})", title_color)
             pyxel.text(32, y + 9, data["desc"], 6)
 
         # Pie de ayuda
