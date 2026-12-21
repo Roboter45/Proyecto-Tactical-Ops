@@ -1,0 +1,44 @@
+TACTICAL OPS (PYXEL) - DIARIO DE DESARROLLO - DIA 13
+===================================================
+
+Resumen del dia
+---------------
+Se ha anadido un modulo reutilizable de tipografia pixel-art (5x7), se ha
+implementado la pantalla de derrota GameOverState con el rotulo "HAS MUERTO"
+y se ha enlazado la comprobacion de derrota de BattleState hacia ese estado.
+
+Cambios realizados
+------------------
+1. Tipografia pixel-art reutilizable (src/ui/pixel_font.py):
+   - Diccionario GLYPHS_5X7 con letras A-Z, numeros 0-9 y signos basicos para
+     evitar la confusion visual de la fuente por defecto (p. ej. 'M' vs 'H').
+   - Funciones text_width() y draw_pixel_text() con escalado entero y capa de
+     sombra factorizada en _draw_glyph_layer(), con desplazamiento por defecto
+     hacia abajo-izquierda (shadow_offset_x=-1, shadow_offset_y=1) y control
+     de scale_shadow.
+
+2. Pantalla de Game Over (src/states/game_over_state.py):
+   - Nuevo estado GameOverState heredando de BaseState con implementacion de
+     update() y draw() para evitar TypeError por metodos abstractos.
+   - Rotulo "HAS MUERTO" dibujado con pixel_font (scale=3, color=8, sombra=2,
+     scale_shadow=False).
+   - Menu navegable con W/S o flechas y confirmacion con E/ESPACIO:
+     * "Volver a seleccion de clase" -> redirige a BriefingState.
+     * "Cerrar el juego" -> pyxel.quit().
+
+3. Integracion en combate (src/states/battle_state.py):
+   - En _check_player_defeat(), se sustituye la redireccion directa a TitleState
+     por GameOverState, limpiando movimiento, seleccion, snapshot de PV y
+     casillas de peligro pendientes.
+
+Comandos / Verificacion
+-----------------------
+- Pendiente confirmar en git status el push del hotfix del Dia 12.5 (rutas
+  src/ui/battle_hud.py y "PDF y Diario/Dia 12.5.txt") junto con los archivos
+  del Dia 13.
+
+Proximos pasos (Dia 14)
+-----------------------
+- Decidir la regla definitiva de hazards (IMMEDIATE_HAZARD_PREVIEW True/False)
+  y el caso de KO durante la animacion.
+- Turno rival funcional en TurnManager y combate basico / alcance de ataque.

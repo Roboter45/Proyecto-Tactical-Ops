@@ -81,16 +81,16 @@ class BattleState(BaseState):
         return total_damage
 
     def _check_player_defeat(self) -> bool:
-        """Devuelve True y vuelve a TitleState si alguna unidad aliada llega a 0 PV."""
+        """Devuelve True y muestra GameOverState si alguna unidad aliada llega a 0 PV."""
         if any(u.team == "player" and u.hp <= 0 for u in self.units):
-            from states.title_state import TitleState
+            from states.game_over_state import GameOverState
 
             self.moving_unit = None
             self.selected_unit = None
             self.pre_move_pos = None
             self.pre_move_hp = None
             self.pending_hazard_tiles.clear()
-            self.app.set_state(TitleState(self.app))
+            self.app.set_state(GameOverState(self.app))
             return True
         return False
 
