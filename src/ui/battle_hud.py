@@ -6,21 +6,29 @@ class BattleHUD:
         self.tile_size = tile_size
         self.status_y = status_y  # Coordenada Y donde se pinta la barra inferior de texto
 
-    def draw_cursor(self, cursor_x: int, cursor_y: int) -> None:
-        # Dibuja las 4 esquinas amarillas del cursor táctico sobre la casilla activa
+    def draw_cursor(self, cursor_x: int, cursor_y: int, thickness: int = 2) -> None:
         x = cursor_x * self.tile_size
         y = cursor_y * self.tile_size
-        s = self.tile_size - 1
-        arm = 4
+        s = self.tile_size
+        arm = 5
+        t = thickness
+        col = 10
 
-        pyxel.line(x, y, x + arm, y, 10)
-        pyxel.line(x, y, x, y + arm, 10)
-        pyxel.line(x + s - arm, y, x + s, y, 10)
-        pyxel.line(x + s, y, x + s, y + arm, 10)
-        pyxel.line(x, y + s - arm, x, y + s, 10)
-        pyxel.line(x, y + s, x + arm, y + s, 10)
-        pyxel.line(x + s - arm, y + s, x + s, y + s, 10)
-        pyxel.line(x + s, y + s - arm, x + s, y + s, 10)
+        # Arriba-izquierda
+        pyxel.rect(x, y, arm, t, col)
+        pyxel.rect(x, y, t, arm, col)
+
+        # Arriba-derecha
+        pyxel.rect(x + s - arm, y, arm, t, col)
+        pyxel.rect(x + s - t, y, t, arm, col)
+
+        # Abajo-izquierda
+        pyxel.rect(x, y + s - t, arm, t, col)
+        pyxel.rect(x, y + s - arm, t, arm, col)
+
+        # Abajo-derecha
+        pyxel.rect(x + s - arm, y + s - t, arm, t, col)
+        pyxel.rect(x + s - t, y + s - arm, t, arm, col)
 
     def draw_status_bar(
         self,

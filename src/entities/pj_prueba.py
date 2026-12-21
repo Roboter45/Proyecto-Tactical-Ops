@@ -105,22 +105,29 @@ class PjPrueba:
         return False
 
     def draw(self, tile_size: int) -> None:
-        # Usamos visual_x y visual_y para dibujar la transición suave entre casillas
-        draw_x = int(self.visual_x * tile_size + tile_size // 2)
-        draw_y = int(self.visual_y * tile_size + tile_size // 2)
-        radius = tile_size // 3
+        base_x = int(self.visual_x * tile_size)
+        base_y = int(self.visual_y * tile_size)
 
-        # Dibujamos el cuerpo circular de la unidad con su color de estado actual
-        pyxel.circ(draw_x, draw_y, radius, self.color)
+        # Opción 1: bloque interior más grande y simétrico (recomendada para marcador temporal)
+        pad = 4
+        size = tile_size - pad * 2
+        pyxel.rect(base_x + pad, base_y + pad, size, size, self.color)
 
-        # Marca distintiva para unidades rivales cuando no están seleccionadas
+        # Marca de rival cuando no está seleccionada
         if self.team == "enemy" and not self.selected:
-            pyxel.circb(draw_x, draw_y, radius + 1, 8)
+            pyxel.rectb(base_x + 3, base_y + 3, tile_size - 6, tile_size - 6, 8)
 
-        # Si está seleccionada, añadimos un aro exterior blanco (7) para destacarla
+        # Marco exterior de selección
         if self.selected:
-            pyxel.circb(draw_x, draw_y, radius + 2, 7)
-
+            sel_pad = 2
+            pyxel.rectb(
+                base_x + sel_pad,
+                base_y + sel_pad,
+                tile_size - sel_pad * 2,
+                tile_size - sel_pad * 2,
+                7,
+            )
+    
     def can_move_to(self, target_x: int, target_y: int) -> bool:
         # Distancia Manhattan básica (mantenida como referencia o chequeo rápido sin obstáculos)
         distance = abs(self.x - target_x) + abs(self.y - target_y)

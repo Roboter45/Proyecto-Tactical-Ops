@@ -13,6 +13,7 @@ class BattleState(BaseState):
     TILE_SIZE = BattleMap.TILE_SIZE
     GRID_COLS = BattleMap.GRID_COLS
     GRID_ROWS = BattleMap.GRID_ROWS
+    IMMEDIATE_HAZARD_PREVIEW = True
 
     def __init__(self, app, selected_class: str = "Medium") -> None:
         super().__init__(app)
@@ -27,6 +28,8 @@ class BattleState(BaseState):
         self.selected_unit = None   # Apunta al personaje seleccionado en este momento
         self.moving_unit = None     # Apunta al personaje que está ejecutando su animación de movimiento
         self.pre_move_pos: tuple[int, int] | None = None  # Casilla previa por si deshace el movimiento
+        self.pre_move_hp: int | None = None               # PV previos para restaurar al cancelar
+        self.pending_hazard_tiles: list[tuple[int, int]] = []  # Entradas a casillas rojas pendientes
 
         self.notice_timer = 0       # Para mostrar aviso temporal si pulsa fuera de rango o en opción pendiente
         self.status_notice = ""       # Mensaje contextual cuando se activa un aviso temporal
@@ -51,27 +54,80 @@ class BattleState(BaseState):
             self.selected_unit.color = self.selected_unit.default_color
         self.selected_unit = None
         self.pre_move_pos = None
+        self.pre_move_hp = None
+        self.pending_hazard_tiles.clear()
         self.reachable_tiles.clear()
         self.notice_timer = 0
         self.status_notice = ""
 
-    def _complete_unit_action(self, unit: PjPrueba) -> None:
+    def _apply_pending_hazard_damage(self, unit: PjPrueba, include_steps: bool = True) -> int:
+        """Aplica el daño pendiente o por terminar encima al confirmar el turno."""
+        hazard_steps = list(self.pending_hazard_tiles) if include_steps else []
+        self.pending_hazard_tiles.clear()
+
+        if unit.team != "player":
+            return 0
+
+        end_tile = (unit.x, unit.y)
+        if self.battle_map.is_hazard(*end_tile) and (
+            not hazard_steps or hazard_steps[-1] != end_tile
+        ):
+            hazard_steps.append(end_tile)
+
+        total_damage = len(hazard_steps) * self.battle_map.HAZARD_DAMAGE
+        if total_damage > 0:
+            unit.take_damage(total_damage)
+            self._show_notice(f"-{total_damage} PV!", 60)
+        return total_damage
+
+    def _check_player_defeat(self) -> bool:
+        """Devuelve True y vuelve a TitleState si alguna unidad aliada llega a 0 PV."""
+        if any(u.team == "player" and u.hp <= 0 for u in self.units):
+            from states.title_state import TitleState
+
+            self.moving_unit = None
+            self.selected_unit = None
+            self.pre_move_pos = None
+            self.pre_move_hp = None
+            self.pending_hazard_tiles.clear()
+            self.app.set_state(TitleState(self.app))
+            return True
+        return False
+
+    def _complete_unit_action(self, unit: PjPrueba) -> bool:
+        """Confirma la acción de la unidad, cierra daño de peligro y evalúa derrota."""
+        if self.IMMEDIATE_HAZARD_PREVIEW:
+            # En modo prototipo, los pasos ya descontaron PV al cruzar; limpia el buffer
+            self.pending_hazard_tiles.clear()
+        else:
+            self._apply_pending_hazard_damage(unit, include_steps=True)
+
         self.selected_unit = None
         self.pre_move_pos = None
+        self.pre_move_hp = None
         self.reachable_tiles.clear()
+
+        if self._check_player_defeat():
+            return False
+
         self.turn_manager.finish_unit_action(unit, self.units)
+        return True
 
     def _undo_pending_move(self) -> None:
-        """Devuelve la unidad a su casilla previa si cancela el menú tras desplazarse."""
+        """Devuelve la unidad a su casilla previa y restaura PV/daño pendiente al cancelar."""
+        self.pending_hazard_tiles.clear()
         if self.selected_unit is not None and self.pre_move_pos is not None:
             ox, oy = self.pre_move_pos
             self.selected_unit.x = ox
             self.selected_unit.y = oy
             self.selected_unit.visual_x = float(ox)
             self.selected_unit.visual_y = float(oy)
+            if self.pre_move_hp is not None:
+                self.selected_unit.hp = self.pre_move_hp
             self.cursor_x = ox
             self.cursor_y = oy
             self.pre_move_pos = None
+            self.pre_move_hp = None
             self.reachable_tiles = self.battle_map.get_reachable_tiles(
                 self.selected_unit, self.units
             )
@@ -102,6 +158,8 @@ class BattleState(BaseState):
                     self.selected_unit.selected = True
                     self.selected_unit.color = 11  # Color claro al seleccionarlo
                     self.pre_move_pos = None
+                    self.pre_move_hp = None
+                    self.pending_hazard_tiles.clear()
                     self.reachable_tiles = self.battle_map.get_reachable_tiles(
                         self.selected_unit, self.units
                     )
@@ -118,11 +176,14 @@ class BattleState(BaseState):
         # Si pulsa sobre la propia casilla de la unidad seleccionada, abre su menú de acciones
         if target == (self.selected_unit.x, self.selected_unit.y):
             self.pre_move_pos = None
+            self.pre_move_hp = None
             self.unit_menu.open(self.selected_unit)
         elif target in self.reachable_tiles:
             # Iniciamos la animación si la casilla destino está en las alcanzables
             path = self.reachable_tiles[target]
             self.pre_move_pos = (self.selected_unit.x, self.selected_unit.y)
+            self.pre_move_hp = self.selected_unit.hp
+            self.pending_hazard_tiles.clear()
             self.selected_unit.selected = False
             self.selected_unit.start_move(path)
             self.moving_unit = self.selected_unit
@@ -140,26 +201,22 @@ class BattleState(BaseState):
             if self.notice_timer == 0:
                 self.status_notice = ""
 
-        # Si hay una unidad moviéndose, actualizamos su animación y bloqueamos controles hasta que llegue
+        # Si hay una unidad moviéndose, actualizamos su animación
         if self.moving_unit is not None:
             prev_tile = (self.moving_unit.x, self.moving_unit.y)
             finished = self.moving_unit.update_movement()
             new_tile = (self.moving_unit.x, self.moving_unit.y)
 
-            # Si el jugador pisa o cruza una casilla roja, pierde 5 PV una sola vez por entrada
             if (
                 new_tile != prev_tile
                 and self.moving_unit.team == "player"
                 and self.battle_map.is_hazard(*new_tile)
             ):
-                self.moving_unit.take_damage(self.battle_map.HAZARD_DAMAGE)
-                self._show_notice(f"-{self.battle_map.HAZARD_DAMAGE} PV!", 60)
-                if self.moving_unit.hp <= 0:
-                    from states.title_state import TitleState
-
-                    self.moving_unit = None
-                    self.app.set_state(TitleState(self.app))
-                    return
+                if self.IMMEDIATE_HAZARD_PREVIEW:
+                    self.moving_unit.take_damage(self.battle_map.HAZARD_DAMAGE)
+                    self._show_notice(f"-{self.battle_map.HAZARD_DAMAGE} PV!", 45)
+                else:
+                    self.pending_hazard_tiles.append(new_tile)
 
             if finished:
                 arrived_unit = self.moving_unit
@@ -189,6 +246,16 @@ class BattleState(BaseState):
             action = self.tile_menu.update()
             if action == "Saltar turno":
                 self._clear_selection()
+                total_hazard_damage = 0
+                for unit in self.units:
+                    if unit.team == "player":
+                        total_hazard_damage += self._apply_pending_hazard_damage(
+                            unit, include_steps=False
+                        )
+                if total_hazard_damage > 0:
+                    self._show_notice(f"-{total_hazard_damage} PV!", 60)
+                if self._check_player_defeat():
+                    return
                 self.turn_manager.start_new_turn(self.units)  # Paso de turno manual desde el menú general
             elif action in ("Unidades", "Opciones"):
                 self._show_notice(f"{action}: proximamente | [Q]", 45)
@@ -230,7 +297,7 @@ class BattleState(BaseState):
         for unit in self.units:
             unit.draw(self.TILE_SIZE)
         if self.moving_unit is None:
-            self.hud.draw_cursor(self.cursor_x, self.cursor_y)
+            self.hud.draw_cursor(self.cursor_x, self.cursor_y, thickness=2)
 
         # 4. Dibujamos las ventanas modales por encima de todo el tablero si están activas
         self.tile_menu.draw(self.turn_manager.turn_count, self.battle_map.width_px)

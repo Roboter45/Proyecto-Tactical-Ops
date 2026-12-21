@@ -1,0 +1,24 @@
+# Registro de Progreso - Día 12.5 (Hotfix)
+
+## Resumen
+Ajustes rápidos (hotfix) sobre renderizado de UI y lógica de casillas de peligro en `BattleState` y `BattleHUD`.
+
+## Cambios Realizados
+
+### 1. Visual / UI (`ui/battle_hud.py` y `entities/pj_prueba.py`)
+- Se identificó que en una cuadrícula de `16x16` (`0..15`), el cursor con `thickness=1` presentaba asimetría óptica en las esquinas inferiores.
+- Se actualizó el llamado de `BattleHUD.draw_cursor` en `BattleState.draw()` para usar `thickness=2`, logrando un trazo uniforme y sólido en las cuatro esquinas "L".
+- Se confirmó el uso de `pyxel.rect` con grosor explícito (`t`) y longitud (`arm`) para evitar inconsistencias de rasterizado entre ejes horizontal y vertical.
+
+### 2. Lógica de Casillas de Peligro (`states/battle_state.py`)
+- **Problema previo:** El daño de las casillas rojas (`HAZARD_DAMAGE`) se aplicaba de forma irreversible al cruzarlas, incluso si el jugador cancelaba el movimiento con `[Q]`.
+- **Solución implementada (Modo Prototipo con `IMMEDIATE_HAZARD_PREVIEW = True`):**
+  - Se añadió `self.pre_move_hp` para guardar los PV previos antes de iniciar el desplazamiento.
+  - Se añadió `self.pending_hazard_tiles` para soportar el cálculo diferido de daño en caso de desactivar la vista previa inmediata.
+  - En `_undo_pending_move()`: al cancelar/deshacer el movimiento con `[Q]`, se restaura tanto la posición (`x`, `y`, `visual_x`, `visual_y`) como los PV (`hp = pre_move_hp`) y se limpia el buffer de peligros pendientes.
+  - Se centralizó la comprobación de derrota en `_check_player_defeat()`, evitando volver a `TitleState` en mitad de la animación y permitiendo cancelar si el daño letal ocurre durante el recorrido.
+  - **Soporte para "Saltar turno":** En `TileMenu`, al seleccionar `"Saltar turno"`, se evalúan las casillas de peligro de las unidades aliadas que terminan encima de una casilla roja mediante `_apply_pending_hazard_damage(unit, include_steps=False)` y se verifica derrota antes de avanzar el turno.
+
+## Estado Actual
+- Renderizado de cursor y selección estabilizado con `thickness=2`.
+- Flujo de daño en casillas de peligro funcional y reversible durante el prototipo.
