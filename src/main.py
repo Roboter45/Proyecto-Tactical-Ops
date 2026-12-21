@@ -30,4 +30,4 @@ class GameApp:
 
 
 if __name__ == "__main__":
-    GameApp()  
+    GameApp()
