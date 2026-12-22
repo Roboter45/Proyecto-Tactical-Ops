@@ -1,0 +1,81 @@
+TACTICAL OPS (PYXEL) - DIARIO DE DESARROLLO - DIA 14
+===================================================
+
+Resumen del dia
+---------------
+Se ha disenado e integrado la pantalla modal de datos del personaje
+(`CharacterSheet`) en `src/ui/character_sheet.py` como una ficha interactiva
+con guia navegable y explicaciones de cada atributo. Se accede a ella
+directamente desde el tablero pulsando `[F]` sobre cualquier unidad, y se ha
+simplificado `UnitMenu` retirando la opcion `"Datos"`.
+
+Cambios realizados
+------------------
+1. Nueva tabla de datos con guia navegable (src/ui/character_sheet.py):
+   - Se creo la clase `CharacterSheet` siguiendo el patron modular de
+     `TileMenu` y `UnitMenu`, sin anadir estadisticas nuevas a `PjPrueba`.
+   - Distribucion en tres paneles adaptada a `240x160` (respetando la barra
+     inferior en `status_y=150`):
+     * Panel principal (`172x101`) con retrato provisional (`48x48` negro con
+       borde redondeado: `7` aliado / `8` rival), identidad, PV con barra de
+       estado y filas de datos reales (`Clase`, `PV`, `Movimiento`, `PV max`,
+       `Bando`, `Posicion` y `Estado`).
+     * Panel derecho `NAVEGAR` (`61x101`) para recorrer con `W/S` o flechas
+       los 7 campos (`FIELD_KEYS`), resaltando con marco amarillo (`color=10`)
+       el dato seleccionado dentro de la ficha.
+     * Panel inferior (`232x37`) que muestra el valor resumen y la explicacion
+       de que hace y que significa el campo seleccionado, leida desde
+       `_get_field_info()` junto con el contador de posicion (`1/7`..`7/7`).
+   - Navegacion entre unidades del tablero con `A/D` o flechas para consultar
+     tanto al aliado como al rival sin salir de la ficha.
+   - Cierre con `Q`, `ESC` o `F`, devolviendo `"CLOSED"`.
+   - Retrato en `_draw_portrait()` dejado como cuadro negro provisional para
+     sustituirlo por `pyxel.blt()` cuando esten los sprites definitivos.
+
+2. Acceso directo con [F] en combate (src/states/battle_state.py):
+   - Se importo e instancio `self.character_sheet = CharacterSheet()` en `__init__`.
+   - En `update()`, se gestiona `self.character_sheet.is_open` antes de los
+     demas menus modales, bloqueando el cursor del tablero mientras esta abierta.
+   - Se bindeo la tecla `[F]` con `elif pyxel.btnp(pyxel.KEY_F):` para abrir
+     la ficha directamente si hay una unidad bajo el cursor (aliada o rival,
+     incluso si ya actuo o no es su fase). En casilla libre muestra el aviso
+     `"Situa el cursor sobre una unidad"`.
+   - En `draw()`, se ocultan el rango de movimiento, el cursor y `pjHUD`
+     mientras la ficha esta activa, y se renderiza `self.character_sheet.draw()`.
+
+3. Simplificacion de UnitMenu (src/ui/unit_menu.py):
+   - Se retiro `"Datos"` de `self.options`, quedando `["Esperar", "Inventario", "Cerrar"]`.
+   - Se ajusto la altura del panel `box_h` de `84` a `72` para eliminar espacio sobrante.
+   - En `BattleState.update()`, se elimino la rama `"Datos"` dentro de
+     `if self.unit_menu.is_open:`.
+
+4. Barra inferior de ayuda (src/ui/battle_hud.py):
+   - Se anadio el parametro opcional `character_sheet_open: bool = False` en
+     `draw_status_bar()`.
+   - Se incorporo la rama `elif character_sheet_open:` mostrando avisos o
+     `"W/S: Dato | A/D: Unidad | [Q]/[F] Cerrar"`.
+   - En vista libre del tablero, si hay una unidad bajo el cursor, se indica
+     el atajo `[F] Datos` de forma compacta para evitar solapamientos con `PV:XX/XX`.
+
+Pruebas / Verificacion
+----------------------
+- Pendiente comprobar en ejecucion:
+  * Abrir la ficha con `[F]` sobre `Soldado 1` (en las 3 clases) y sobre
+    `Rival Medium`, y confirmar el aviso en casilla libre.
+  * Recorrer los 7 campos con `W/S`, verificar el marco amarillo y el cambio
+    de explicacion en el panel inferior, y alternar de unidad con `A/D`.
+  * Comprobar que al cerrar con `[Q]`, `[ESC]` o `[F]` se mantiene intacta la
+    seleccion y el rango de movimiento si los habia antes.
+  * Verificar que `UnitMenu` muestra unicamente `Esperar`, `Inventario` y `Cerrar`.
+
+Punto de control sugerido (Git)
+-------------------------------
+- git add .
+- git commit -m "feat: add CharacterSheet data guide opened with F and simplify UnitMenu"
+- git push
+
+Proximos pasos (Dia 15)
+-----------------------
+- Sustituir el cuadro negro de `_draw_portrait()` por sprites cuando esten listos.
+- Decidir la regla definitiva de hazards (`IMMEDIATE_HAZARD_PREVIEW` True/False).
+- Turno rival funcional en `TurnManager` y alcance de ataque / combate basico.

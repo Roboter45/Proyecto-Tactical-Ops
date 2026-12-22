@@ -4,8 +4,8 @@ import pyxel
 class UnitMenu:
     def __init__(self) -> None:
         self.is_open = False
-        # Base escalable para futuras acciones tácticas (Atacar, Inventario, Datos, etc.)
-        self.options = ["Esperar", "Inventario", "Datos", "Cerrar"]
+        # Base escalable para futuras acciones tacticas (Atacar, Inventario, etc.)
+        self.options = ["Esperar", "Inventario", "Cerrar"]
         self.index = 0
         self.unit_name = ""
         self.unit_class = ""
@@ -24,7 +24,7 @@ class UnitMenu:
         self.is_open = False
 
     def update(self) -> str | None:
-        """Devuelve la opción elegida ('Esperar', 'Inventario', 'Datos'), 'CLOSED' si se cierra o None."""
+        """Devuelve la opción elegida ('Esperar', 'Inventario', 'Cerrar'), 'CLOSED' si se cierra o None."""
         if pyxel.btnp(pyxel.KEY_UP) or pyxel.btnp(pyxel.KEY_W):
             self.index = (self.index - 1) % len(self.options)
         elif pyxel.btnp(pyxel.KEY_DOWN) or pyxel.btnp(pyxel.KEY_S):
@@ -43,7 +43,7 @@ class UnitMenu:
             return
 
         box_w = 108
-        box_h = 84
+        box_h = 72
         # Si la unidad está en la mitad derecha, abre el panel a la izquierda
         box_x = 8 if self.col >= 8 else screen_width - box_w - 8
         box_y = 12

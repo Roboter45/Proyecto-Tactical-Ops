@@ -12,6 +12,7 @@ class BattleHUD:
         s = self.tile_size
         arm = 5
         t = thickness
+        character_sheet_open: bool = False,
         col = 10
 
         # Arriba-izquierda
@@ -42,10 +43,13 @@ class BattleHUD:
         turn_count: int,
         turn_phase: str,
         unit_at_cursor,
+        character_sheet_open: bool = False,
     ) -> None:
         # Selecciona el mensaje de ayuda inferior según la prioridad del estado actual
         if moving_unit is not None:
             msg = f"Moviendo a {moving_unit.name}..."
+        elif character_sheet_open:
+            msg = status_notice or "W/S: Dato | A/D: Unidad | [Q]/[F] Cerrar"
         elif unit_menu_open:
             # Si venimos de desplazarnos, avisamos que [Q] deshace el movimiento
             if status_notice:
@@ -81,8 +85,12 @@ class BattleHUD:
             else:
                 msg = f"{selected_unit.name} [{selected_unit.unit_class}]: [E] Mov/Acc | [Q] Canc"
         else:
-            # Vista libre del tablero: indica el número de turno y a qué bando le toca actuar
-            fase_txt = "Turno rival" if turn_phase == "enemy" else "Tu turno"
-            msg = f"T{turn_count} ({fase_txt}) | [E] Accion | [B] Briefing"
+            # Vista libre del tablero: indica turno, fase y atajo [F] si hay unidad bajo el cursor
+            if unit_at_cursor is not None:
+                fase_short = "Rival" if turn_phase == "enemy" else "Aliado"
+                msg = f"T{turn_count} ({fase_short}) | [E] Acc | [F] Datos | [B] Brief"
+            else:
+                fase_txt = "Turno rival" if turn_phase == "enemy" else "Tu turno"
+                msg = f"T{turn_count} ({fase_txt}) | [E] Accion | [B] Briefing"
 
         pyxel.text(4, self.status_y, msg, 7)

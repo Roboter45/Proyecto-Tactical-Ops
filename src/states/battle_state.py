@@ -7,7 +7,7 @@ from ui.battle_hud import BattleHUD
 from ui.pj_hud import pjHUD
 from ui.tile_menu import TileMenu
 from ui.unit_menu import UnitMenu
-
+from ui.character_sheet import CharacterSheet
 
 class BattleState(BaseState):
     TILE_SIZE = BattleMap.TILE_SIZE
@@ -43,6 +43,7 @@ class BattleState(BaseState):
         self.health_hud = pjHUD(status_y=self.hud.status_y)
         self.tile_menu = TileMenu()
         self.unit_menu = UnitMenu()
+        self.character_sheet = CharacterSheet()
 
     def _show_notice(self, message: str = "", duration: int = 45) -> None:
         self.status_notice = message
@@ -228,12 +229,19 @@ class BattleState(BaseState):
                 self.unit_menu.open(arrived_unit)
             return
 
+        # 0. Si la tabla de datos está abierta, navegamos su guia y cerramos con [Q], [ESC] o [F]
+        if self.character_sheet.is_open:
+            action = self.character_sheet.update()
+            if action == "CLOSED":
+                self._show_notice("", 0)
+            return
+
         # 0a. Si el menú de unidad está abierto, bloqueamos el mapa y gestionamos su acción
         if self.unit_menu.is_open:
             action = self.unit_menu.update()
             if action == "Esperar" and self.selected_unit is not None:
                 self._complete_unit_action(self.selected_unit)
-            elif action in ("Inventario", "Datos"):
+            elif action == "Inventario":
                 if self.selected_unit is not None:
                     self.unit_menu.open(self.selected_unit)
                 self._show_notice(f"{action}: proximamente", 45)
@@ -275,6 +283,15 @@ class BattleState(BaseState):
 
         if pyxel.btnp(pyxel.KEY_E) or pyxel.btnp(pyxel.KEY_SPACE):
             self._handle_confirm_action()
+        elif pyxel.btnp(pyxel.KEY_F):
+            unit_under_cursor = self.battle_map.get_unit_at(
+                self.units, self.cursor_x, self.cursor_y
+            )
+            if unit_under_cursor is not None:
+                self._show_notice("", 0)
+                self.character_sheet.open(self.units, unit_under_cursor)
+            else:
+                self._show_notice("Situa el cursor sobre una unidad", 45)
 
         # Volver al briefing directamente con [B]
         if pyxel.btnp(pyxel.KEY_B):
@@ -290,18 +307,23 @@ class BattleState(BaseState):
         self.battle_map.draw_hazards()
 
         # 2. Dibujamos el rango de movimiento para que quede debajo de los personajes y cursor
-        if self.selected_unit is not None and not self.unit_menu.is_open:
+        if (
+            self.selected_unit is not None
+            and not self.unit_menu.is_open
+            and not self.character_sheet.is_open
+        ):
             self.battle_map.draw_move_range(self.reachable_tiles)
 
         # 3. Dibujamos todas las unidades del escuadrón y el cursor (oculto durante animación)
         for unit in self.units:
             unit.draw(self.TILE_SIZE)
-        if self.moving_unit is None:
+        if self.moving_unit is None and not self.character_sheet.is_open:
             self.hud.draw_cursor(self.cursor_x, self.cursor_y, thickness=2)
 
         # 4. Dibujamos las ventanas modales por encima de todo el tablero si están activas
         self.tile_menu.draw(self.turn_manager.turn_count, self.battle_map.width_px)
         self.unit_menu.draw(self.battle_map.width_px)
+        self.character_sheet.draw()
 
         # 5. Barra inferior de ayuda dinámica según el contexto activo y la fase del turno
         unit_at_cursor = self.battle_map.get_unit_at(
@@ -318,8 +340,10 @@ class BattleState(BaseState):
             turn_count=self.turn_manager.turn_count,
             turn_phase=self.turn_manager.turn_phase,
             unit_at_cursor=unit_at_cursor,
+            character_sheet_open=self.character_sheet.is_open,
         )
 
         # 6. HUD independiente de vida del jugador principal
-        player_unit = next((u for u in self.units if u.team == "player"), None)
-        self.health_hud.draw(player_unit)
+        if not self.character_sheet.is_open:
+            player_unit = next((u for u in self.units if u.team == "player"), None)
+            self.health_hud.draw(player_unit)
